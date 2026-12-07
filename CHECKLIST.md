@@ -59,7 +59,7 @@ Legenda: `[x]` feito e validado · `[ ]` pendente. Atualizado ao fim de cada eta
 
 - [x] `_mcp.js` e `nodemcp` com porta publicada (etapa 9: `nodemcp-container`, http://localhost:3003/mcp, e também stdio)
 - [x] 3 Tools em `snake_case`, com `.describe()` e description dizendo quando usar e quando não usar (`buscar_usuarios`, `listar_cursos`, `ultimas_mensagens_da_sala`)
-- [ ] Prova no README: `tools/list` ✔, `tools/call` ✔ (etapa 9), pergunta à IA (falta: a aluna liga a IA no MCP e cola a conversa no README)
+- [x] Prova no README: `tools/list`, `tools/call` (etapa 9) e pergunta à IA (Claude Code ligado em http://localhost:3003/mcp: `listar_cursos` e `buscar_usuarios` chamados, conversa colada na seção "Servidor MCP")
 
 ## 7 · Observabilidade (0,5)
 

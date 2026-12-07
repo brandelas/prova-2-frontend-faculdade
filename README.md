@@ -274,6 +274,42 @@ tools/call ultimas_mensagens_da_sala {"curso_id":999}
 claude mcp add --transport http faculdade http://localhost:3003/mcp
 ```
 
+No `/mcp` do Claude Code, o servidor `faculdade` aparece como connected, com as 3 Tools.
+
+**Pergunta à IA (conversa real, 07/12/2026):** nas duas perguntas a IA chamou o servidor `faculdade` (`Called faculdade`), sem acesso ao banco por outro caminho.
+
+```text
+❯ Quais cursos existem na faculdade?
+
+  Called faculdade
+
+A faculdade tem 5 cursos. Busquei a lista pelo servidor MCP faculdade:
+
+│ ID │ Curso                               │ Descrição                                        │ Carga horária │
+│ 1  │ Análise e Desenvolvimento de Sistemas │ Desenvolvimento de software do back ao front.  │ 2000 h        │
+│ 2  │ Ciência da Computação               │ Fundamentos de computação, algoritmos e teoria.  │ 3200 h        │
+│ 5  │ Ciência de Dados                    │ Estatística, Big Data e aprendizado de máquina.  │ 2400 h        │
+│ 3  │ Engenharia de Software              │ Processos, qualidade e arquitetura de software.  │ 3600 h        │
+│ 4  │ Sistemas de Informação              │ Tecnologia aplicada aos negócios.                │ 3000 h        │
+
+A resposta veio com cache: MISS, ou seja, os dados saíram do banco e não do Redis.
+Se você chamar de novo em seguida, deve aparecer HIT.
+
+❯ Procure usuários com o nome "elisa"
+
+  Called faculdade
+
+A busca por "elisa" encontrou 1 pessoa:
+
+│ ID │ Nome           │ E-mail              │ Score │
+│ 1  │ Eloísa Brandão │ teste@faculdade.com │ 3.46  │
+
+A busca encontrou "Eloísa" mesmo com o texto "elisa", sem acento e com uma letra trocada.
+Isso mostra que a busca aproximada do Elasticsearch está funcionando.
+```
+
+A primeira pergunta usou o `listar_cursos`, que também devolve o status do cache do Redis. A segunda usou o `buscar_usuarios`, que vai ao Elasticsearch com `fuzziness: AUTO` e `asciifolding`.
+
 ## Observabilidade (Prometheus e Grafana)
 
 O `nodeweb` usa o `prom-client` (`utils/metrics.js`). O `MetricsMiddleware` é o primeiro do router e mede toda requisição por `method`, `route` (o padrão do Express, como `/courses/:id`) e `status`. Assim, os 401 e os 404 também entram na conta.
@@ -357,4 +393,4 @@ A tela abre em http://localhost:5173/login.html e recarrega a cada alteração e
 
 ## O que não ficou pronto
 
-- A prova do MCP com uma pergunta feita a uma IA ainda vai ser colada na seção "Servidor MCP". `tools/list` e `tools/call` já estão provados ali.
+Nada do briefing ficou de fora. Tudo foi testado do zero numa pasta limpa, seguindo este README.
