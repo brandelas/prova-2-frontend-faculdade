@@ -1,0 +1,29 @@
+server {
+    listen 80;
+
+    # Estáticos gerados pelo Vite dentro do Docker (public-volume, montado somente leitura)
+    root /var/www/public;
+    index login.html;
+
+    client_max_body_size 10M;
+
+    # /metrics é só do Prometheus (data-network): pelo navegador não existe
+    location = /api/metrics {
+        return 404;
+    }
+
+    # API: o frontend chama /api/...; a barra no fim do proxy_pass REMOVE o prefixo /api
+    location /api/ {
+        proxy_pass http://nodeweb_host:3000/;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    # Páginas: /users procura users.html, depois o arquivo, depois a pasta
+    location / {
+        try_files $uri.html $uri $uri/ =404;
+    }
+}

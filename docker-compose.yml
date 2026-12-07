@@ -1,0 +1,189 @@
+# Prova 2 · Frontend · UNIFAAT 2026.2 · Eloísa Brandão (RA 2325096)
+#
+# edge-network = fronteira (o que o navegador ou a IA alcançam)
+# data-network = dados (estado e trabalho; nada alcançado de fora)
+# Container que fala com as duas fica nas duas (ponte). Container de dados nunca entra na edge.
+
+# Configuração comum dos containers Node: mesma imagem, um "command:" por container
+x-node: &node
+  build:
+    context: .
+    dockerfile: docker/node/Dockerfile
+  image: prova2-node:latest
+  env_file:
+    - .env
+  environment: &node-environment
+    POSTGRES_HOST: postgres_host
+    POSTGRES_PORT: 5432
+    RABBITMQ_HOST: rabbitmq_host
+    RABBITMQ_PORT: 5672
+    ELASTIC_URL: http://elasticsearch_host:9200
+
+# Dependências de dados dos containers Node que despacham ou executam Jobs
+x-data-dependencies: &data-dependencies
+  postgres-container:
+    condition: service_healthy
+  rabbitmq-container:
+    condition: service_healthy
+
+services:
+
+  # NGINX: única porta da aplicação; serve os estáticos e repassa /api/ ao nodeweb
+  nginx-container:
+    build:
+      context: .
+      dockerfile: docker/nginx/Dockerfile
+    ports:
+      - "${NGINX_PORT:-8080}:80"
+    volumes:
+      - public-volume:/var/www/public:ro
+    depends_on:
+      nodevitecompiler-container:
+        condition: service_completed_successfully
+      nodeweb-container:
+        condition: service_started
+    restart: unless-stopped
+    networks:
+      - edge-network
+
+  # COMPILADOR DO VITE: checa os tipos (tsc --noEmit) e roda o vite build, ESCREVENDO no public-volume.
+  # Roda uma vez a cada "up" e termina (exit 0); o Nginx só sobe depois dele. Sem rede: não fala com ninguém.
+  nodevitecompiler-container:
+    image: prova2-node:latest
+    build:
+      context: .
+      dockerfile: docker/node/Dockerfile
+    command: ["npm", "run", "build"]
+    volumes:
+      - public-volume:/app/public
+    network_mode: none
+
+  # VITE HMR (só desenvolvimento): "docker compose --profile dev up -d nodevitehmr-container".
+  # Lê resources/ do disco e recarrega a tela a cada alteração; /api vai ao nodeweb pela edge-network.
+  nodevitehmr-container:
+    image: prova2-node:latest
+    command: ["node_modules/.bin/vite", "--host"]
+    profiles: ["dev"]
+    volumes:
+      - ./resources:/app/resources
+    ports:
+      - "${VITE_HMR_PORT:-5173}:5173"
+    depends_on:
+      - nodeweb-container
+    networks:
+      - edge-network
+
+  # NODE WEB (_web.js): Controllers + Middlewares. Ponte entre as duas redes
+  nodeweb-container:
+    <<: *node
+    command: ["node", "_web.js"]
+    volumes:
+      - storage-volume:/app/storage/users
+    depends_on: *data-dependencies
+    restart: unless-stopped
+    networks:
+      edge-network:
+        aliases:
+          - nodeweb_host
+      data-network:
+        aliases:
+          - nodeweb_host
+
+  # NODE COMMAND (_command.js): efêmero, roda com "docker compose run --rm"
+  nodecommand-container:
+    <<: *node
+    entrypoint: ["node", "_command.js"]
+    command: ["--help"]
+    profiles: ["command"]
+    volumes:
+      - storage-volume:/app/storage/users
+    depends_on: *data-dependencies
+    networks:
+      - data-network
+
+  # WORKER da fila sync-elastic (_worker.js): roda o SyncElasticJob, o ÚNICO que escreve no índice do Elasticsearch
+  nodeworkersyncelastic-container:
+    <<: *node
+    command: ["node", "_worker.js", "--queue=sync-elastic"]
+    depends_on:
+      <<: *data-dependencies
+      elasticsearch-container:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - data-network
+
+  # RABBITMQ: filas dos Jobs e exchange do chat. Só na data-network; publicado SÓ o painel (para conferir filas)
+  rabbitmq-container:
+    image: rabbitmq:3.13.1-management-alpine
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD}
+    ports:
+      - "${RABBITMQ_PANEL_PORT:-15672}:15672"
+    volumes:
+      - rabbitmq-volume:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 10s
+      timeout: 10s
+      retries: 20
+    restart: unless-stopped
+    networks:
+      data-network:
+        aliases:
+          - rabbitmq_host
+
+  # ELASTICSEARCH: índice "users" (sem campo sensível). Só na data-network, sem "ports:"
+  elasticsearch-container:
+    image: elasticsearch:9.5.5
+    environment:
+      - discovery.type=single-node
+      - xpack.security.enabled=false
+      - ES_JAVA_OPTS=-Xms512m -Xmx512m
+    volumes:
+      - elastic-volume:/usr/share/elasticsearch/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs 'http://localhost:9200/_cluster/health?wait_for_status=yellow&timeout=5s' || exit 1"]
+      interval: 10s
+      timeout: 10s
+      retries: 30
+    restart: unless-stopped
+    networks:
+      data-network:
+        aliases:
+          - elasticsearch_host
+
+  # POSTGRES: só na data-network, sem "ports:"
+  postgres-container:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      TZ: America/Sao_Paulo
+    volumes:
+      - postgres-volume:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+    networks:
+      data-network:
+        aliases:
+          - postgres_host
+
+networks:
+  edge-network:
+    driver: bridge
+  data-network:
+    driver: bridge
+
+volumes:
+  public-volume:
+  storage-volume:
+  postgres-volume:
+  rabbitmq-volume:
+  elastic-volume:
