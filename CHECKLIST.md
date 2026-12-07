@@ -30,7 +30,7 @@ Legenda: `[x]` feito e validado · `[ ]` pendente. Atualizado ao fim de cada eta
 
 ## 3 · Unidades de execução e entrypoints (1,5)
 
-- [ ] `_web.js` ✔, `_command.js` ✔, `_worker.js --queue=x` ✔ (etapa 6), `_websocket.js` ✔ (etapa 8), `_mcp.js` (etapa 9)
+- [x] `_web.js` ✔, `_command.js` ✔, `_worker.js --queue=x` ✔ (etapa 6), `_websocket.js` ✔ (etapa 8), `_mcp.js` ✔ (etapa 9)
 - [x] Fábricas (`createEvent`, `createJob`, `createCommand`, `createTool`) validando as entradas (etapa 2, testadas)
 - [x] Loaders varrem as pastas, unidade nova = arquivo novo (`loadCommands`, `loadJobs`, `loadEvents`, `loadTools`)
 - [x] Commands `migrate`, `seed` (usuário `teste@faculdade.com` / `123456`, senha em bcrypt) e `reindex` (etapa 6)
@@ -55,9 +55,9 @@ Legenda: `[x]` feito e validado · `[ ]` pendente. Atualizado ao fim de cada eta
 
 ## 6 · Servidor MCP (0,5)
 
-- [ ] `_mcp.js` e `nodemcp` com porta publicada
-- [ ] 3 Tools em `snake_case`, com `.describe()` e description dizendo quando usar e quando não usar
-- [ ] Prova no README: `tools/list`, `tools/call`, pergunta à IA
+- [x] `_mcp.js` e `nodemcp` com porta publicada (etapa 9: `nodemcp-container`, http://localhost:3003/mcp, e também stdio)
+- [x] 3 Tools em `snake_case`, com `.describe()` e description dizendo quando usar e quando não usar (`buscar_usuarios`, `listar_cursos`, `ultimas_mensagens_da_sala`)
+- [ ] Prova no README: `tools/list` ✔, `tools/call` ✔ (etapa 9), pergunta à IA (falta: a aluna liga a IA no MCP e cola a conversa no README)
 
 ## 7 · Observabilidade (0,5)
 

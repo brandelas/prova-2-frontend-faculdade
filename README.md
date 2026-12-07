@@ -38,6 +38,7 @@ Variáveis do `.env` que **precisam ser preenchidas**: nenhuma. O `.env.example`
 | O que | URL |
 | --- | --- |
 | Aplicação (Nginx) | http://localhost:8080 |
+| Servidor MCP (para a IA) | http://localhost:3003/mcp (`MCP_PORT`) |
 | Painel do RabbitMQ | http://localhost:15672 (usuário e senha: `RABBITMQ_USER` / `RABBITMQ_PASSWORD` do `.env`) |
 
 ## Usuário de teste
@@ -105,6 +106,37 @@ Todo Event responde num ack `{ ok: true, data }` ou `{ ok: false, error }`. No f
 
 Com o fanout, dois servidores websocket entregam a mesma mensagem. Isso foi testado com `docker compose up -d --scale nodewebsocket-container=2`: uma usuária conectada no servidor 1 falou, a outra, conectada no servidor 2, recebeu. O painel do RabbitMQ mostrou duas filas `amq.gen-...` ligadas ao exchange `chat`.
 
+## Servidor MCP
+
+O `nodemcp-container` (`_mcp.js`) expõe as Tools de `app/Tools/` para uma IA, em http://localhost:3003/mcp (Streamable HTTP, sem sessão). Ele só está na `data-network`, porque lê o Postgres, o Elasticsearch e o Redis. A porta publicada é a porta de entrada da IA. Também roda em stdio: `docker compose exec -T nodemcp-container node _mcp.js --transport=stdio`.
+
+| Tool | Argumentos (zod, todos com `.describe()`) | Chama | Quando não usar |
+| --- | --- | --- | --- |
+| `buscar_usuarios` | `texto`, `pagina`, `limite` | `UserIndexService.search` (Elasticsearch, com fuzziness) | para cursos ou para o chat |
+| `listar_cursos` | `pagina`, `limite` | `CourseService.list` (passa pelo cache Redis) | para pessoas ou para o chat |
+| `ultimas_mensagens_da_sala` | `curso_id`, `limite` | `CourseService.findById` e `MessageService.latest` | quando ainda não se sabe o id do curso (use `listar_cursos` antes) |
+
+A `createTool` recusa a Tool que tiver nome fora de `snake_case`, descrição sem "quando não usar" ou argumento sem `.describe()`. O SDK valida os argumentos pelo zod: `texto` vazio ou `limite` 500 voltam como erro para a IA. Nenhuma Tool devolve senha.
+
+**Prova com curl:**
+
+```sh
+# tools/list
+curl -s http://localhost:3003/mcp -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream'   -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
+
+# tools/call: busca tolerante a erro ("jualiana" acha "Juliana Ribeiro")
+curl -s http://localhost:3003/mcp -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream'   -d '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"buscar_usuarios","arguments":{"texto":"jualiana"}}}'
+
+# tools/call: o que a turma de Ciência da Computação (curso 2) conversou
+curl -s http://localhost:3003/mcp -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream'   -d '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"ultimas_mensagens_da_sala","arguments":{"curso_id":2,"limite":5}}}'
+```
+
+**Ligando numa IA (Claude Code):**
+
+```sh
+claude mcp add --transport http faculdade http://localhost:3003/mcp
+```
+
 ## Logs dos workers
 
 Um container por fila, cada um com o seu `command:`:
@@ -161,4 +193,4 @@ A tela abre em http://localhost:5173/login.html e recarrega a cada alteração e
 
 ## O que não ficou pronto
 
-Em andamento (o projeto está sendo construído por etapas): servidor MCP, Prometheus e Grafana, provas de rede e diagrama de arquitetura.
+Em andamento (o projeto está sendo construído por etapas): Prometheus e Grafana, provas de rede e diagrama de arquitetura.
