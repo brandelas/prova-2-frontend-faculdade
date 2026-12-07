@@ -39,6 +39,7 @@ Variáveis do `.env` que **precisam ser preenchidas**: nenhuma. O `.env.example`
 | --- | --- |
 | Aplicação (Nginx) | http://localhost:8080 |
 | Servidor MCP (para a IA) | http://localhost:3003/mcp (`MCP_PORT`) |
+| Grafana (painel provisionado) | http://localhost:3002 (usuário e senha: `GRAFANA_USER` / `GRAFANA_PASSWORD` do `.env`) |
 | Painel do RabbitMQ | http://localhost:15672 (usuário e senha: `RABBITMQ_USER` / `RABBITMQ_PASSWORD` do `.env`) |
 
 ## Usuário de teste
@@ -137,6 +138,33 @@ curl -s http://localhost:3003/mcp -H 'Content-Type: application/json' -H 'Accept
 claude mcp add --transport http faculdade http://localhost:3003/mcp
 ```
 
+## Observabilidade (Prometheus e Grafana)
+
+O `nodeweb` usa o `prom-client` (`utils/metrics.js`). O `MetricsMiddleware` é o primeiro do router e mede toda requisição por `method`, `route` (o padrão do Express, como `/courses/:id`) e `status`. Assim, os 401 e os 404 também entram na conta.
+
+| Métrica | Onde é contada |
+| --- | --- |
+| `http_requests_total{method,route,status}` e `http_request_duration_seconds` | `MetricsMiddleware` |
+| `cache_hits_total{cache}` e `cache_misses_total{cache}` | `CacheService.remember` (cache-aside do Redis) |
+| `jobs_dispatched_total{job_name,queue}` | `createJob().dispatch`: o `SyncElasticJob` sai do `nodeweb`, o `SaveMessageJob` sai do `nodewebsocket` |
+
+O label do Job se chama `job_name` porque `job` já é um label do próprio Prometheus.
+
+**O `/metrics` fica fechado ao navegador.** O `MetricsController` responde em `GET /metrics` no `nodeweb`, e o `nodewebsocket` também expõe o seu `/metrics`. Pelo navegador, `http://localhost:8080/api/metrics` dá 404 no Nginx. O `prometheus-container` busca as métricas a cada 5 s (`docker/prometheus/prometheus.yml`) pela `data-network`. Ele não tem `ports:`, e o Nginx nem resolve o nome `prometheus_host`.
+
+**O Grafana é provisionado a partir de arquivos.** O datasource fica em `docker/grafana/provisioning/datasources`. O painel "Faculdade · API, cache e jobs" fica em `docker/grafana/dashboards/faculdade.json` e já abre como tela inicial. Ele mostra:
+- requisições por segundo (total e por rota)
+- taxa de erro 4xx + 5xx (percentual e por rota)
+- cache hit rate (geral e por namespace)
+- jobs despachados por Job
+- latência p95 por rota
+
+O Prometheus e o Grafana guardam os dados nos volumes `prometheus-volume` e `grafana-volume`.
+
+![Painel do Grafana com tráfego](docs/img/grafana-dashboard.png)
+
+Para gerar tráfego e ver o painel se mexer, rode algumas vezes as chamadas `curl` da seção API. Para ver um MISS, edite o perfil, o que invalida o cache de `users`.
+
 ## Logs dos workers
 
 Um container por fila, cada um com o seu `command:`:
@@ -193,4 +221,4 @@ A tela abre em http://localhost:5173/login.html e recarrega a cada alteração e
 
 ## O que não ficou pronto
 
-Em andamento (o projeto está sendo construído por etapas): Prometheus e Grafana, provas de rede e diagrama de arquitetura.
+Em andamento (o projeto está sendo construído por etapas): provas de rede e diagrama de arquitetura.

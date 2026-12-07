@@ -18,7 +18,7 @@ Legenda: `[x]` feito e validado · `[ ]` pendente. Atualizado ao fim de cada eta
 - [ ] `docker compose up -d --build` sobe tudo, sem passo escondido
 - [x] `public-volume` escrito pelo `nodevitecompiler-container` e montado `:ro` no Nginx (etapa 4)
 - [x] Build todo no Docker (`down -v` e depois `up` recria o site, testado; `public/` não existe no host) (etapa 4)
-- [ ] Volumes nomeados: Postgres, Elasticsearch, RabbitMQ, Prometheus, Grafana
+- [x] Volumes nomeados: Postgres, Elasticsearch, RabbitMQ, Prometheus, Grafana (etapa 10)
 - [x] Segredos só no `.env` (`.env` no .gitignore, `.env.example` sem segredo real)
 - [ ] README e diagramas coerentes com o compose
 
@@ -61,10 +61,10 @@ Legenda: `[x]` feito e validado · `[ ]` pendente. Atualizado ao fim de cada eta
 
 ## 7 · Observabilidade (0,5)
 
-- [ ] `prom-client`, middleware com method, route e status
-- [ ] Métricas `cache_hits_total`, `cache_misses_total`, `jobs_dispatched_total`
-- [ ] `/metrics` fechado ao navegador, Prometheus fazendo scrape pela data-network
-- [ ] Dashboard do Grafana provisionado: req/s por rota, 4xx e 5xx, cache hit rate
+- [x] `prom-client`, middleware com method, route e status (`MetricsMiddleware`, `http_requests_total`) (etapa 10)
+- [x] Métricas `cache_hits_total`, `cache_misses_total`, `jobs_dispatched_total` (etapa 10: os dois Jobs aparecem no Prometheus)
+- [x] `/metrics` fechado ao navegador, Prometheus fazendo scrape pela data-network (etapa 10: `/api/metrics` = 404, alvos nodeweb e nodewebsocket `up`, Prometheus sem `ports:`)
+- [x] Dashboard do Grafana provisionado: req/s por rota, 4xx e 5xx, cache hit rate (etapa 10, com print no README)
 
 ## 8 · API, modelo, cookie e API Contextual (1,0)
 
