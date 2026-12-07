@@ -1,0 +1,100 @@
+# Checklist da Prova 2 (contra o briefing)
+
+Legenda: `[x]` feito e validado · `[ ]` pendente. Atualizado ao fim de cada etapa.
+
+## Entrega (zera se falhar)
+
+- [ ] Repositório NOVO, vazio, PÚBLICO (não é fork)
+- [ ] `.env`, `node_modules` e `public/` fora do git (só `.env.example`)
+- [ ] README no template do professor, testado numa pasta limpa (versão inicial na etapa 5; completa na etapa 11)
+- [ ] Fork do repo do professor só para o PR, branch `2325096-prova-2`
+- [ ] Diretório `2325096-prova-2/entrega.md` no formato do template (Repositório / Integrante 1 / Nome / RA)
+- [ ] PR com o título `PROVA-2 · 2325096 · Eloísa Brandão`, aberto até 15/12/2026 23:59:59.999
+- [ ] Último commit até 15/12/2026 23:59:59.999
+- [ ] Presença e assinatura em 14/12/2026
+
+## 1 · Docker Compose, volume de estáticos, `.env` e entrega (1,0)
+
+- [ ] `docker compose up -d --build` sobe tudo, sem passo escondido
+- [x] `public-volume` escrito pelo `nodevitecompiler-container` e montado `:ro` no Nginx (etapa 4)
+- [x] Build todo no Docker (`down -v` e depois `up` recria o site, testado; `public/` não existe no host) (etapa 4)
+- [ ] Volumes nomeados: Postgres, Elasticsearch, RabbitMQ, Prometheus, Grafana
+- [x] Segredos só no `.env` (`.env` no .gitignore, `.env.example` sem segredo real)
+- [ ] README e diagramas coerentes com o compose
+
+## 2 · Redes: fronteira e dados (1,0)
+
+- [ ] `edge-network` e `data-network` conforme a tabela 7.1
+- [ ] Postgres, RabbitMQ, Elasticsearch e Redis só na data-network e sem `ports:`
+- [ ] 4 testes no README: `network inspect`, `nc` do host (recusa), `nc` do Nginx (falha), `nc` do nodeweb (conecta)
+
+## 3 · Unidades de execução e entrypoints (1,5)
+
+- [ ] `_web.js` ✔, `_command.js` ✔, `_worker.js --queue=x` ✔ (etapa 6), `_websocket.js` (etapa 8), `_mcp.js` (etapa 9)
+- [x] Fábricas (`createEvent`, `createJob`, `createCommand`, `createTool`) validando as entradas (etapa 2, testadas)
+- [x] Loaders varrem as pastas, unidade nova = arquivo novo (`loadCommands`, `loadJobs`, `loadEvents`, `loadTools`)
+- [x] Commands `migrate`, `seed` (usuário `teste@faculdade.com` / `123456`, senha em bcrypt) e `reindex` (etapa 6)
+- [ ] Nome por papel (`XxxController`, `XxxEvent`, `XxxJob`, `XxxCommand`, `XxxTool`)
+- [ ] Regra de negócio em `app/Services`, unidades finas
+- [ ] Um `command:` por container
+
+## 4 · Websocket, Events, Worker e Jobs (1,5)
+
+- [ ] `chat:join` (confere N×N pelo Service), `chat:message`, `chat:typing` em `app/Events/Chat/`
+- [ ] JWT do cookie no handshake (`io.use`), `socket.data.userId`
+- [ ] Exchange fanout e fila dinâmica por servidor websocket
+- [ ] `SaveMessageJob` (fila `save-message`, etapa 8) e `SyncElasticJob` (fila `sync-elastic`, container `nodeworkersyncelastic-container`) ✔ (etapa 6), um container cada
+- [ ] Logs dos workers no README
+
+## 5 · Elasticsearch e Redis (1,0)
+
+- [x] Índice `users` (só `name`, `email`, `created_at`), sincronizado só pelo `SyncElasticJob` no worker; cadastro, edição e exclusão despacham o Job (etapa 6, testado)
+- [x] `GET /search/users?q=` com `multi_match`, `fuzziness: AUTO` e `asciifolding`, em formato paginado (etapa 6)
+- [x] Command `reindex` despachando um Job por registro (etapa 6)
+- [ ] Cache-aside com TTL em `users` e `courses`, invalidação nas escritas, header `X-Cache`
+
+## 6 · Servidor MCP (0,5)
+
+- [ ] `_mcp.js` e `nodemcp` com porta publicada
+- [ ] 3 Tools em `snake_case`, com `.describe()` e description dizendo quando usar e quando não usar
+- [ ] Prova no README: `tools/list`, `tools/call`, pergunta à IA
+
+## 7 · Observabilidade (0,5)
+
+- [ ] `prom-client`, middleware com method, route e status
+- [ ] Métricas `cache_hits_total`, `cache_misses_total`, `jobs_dispatched_total`
+- [ ] `/metrics` fechado ao navegador, Prometheus fazendo scrape pela data-network
+- [ ] Dashboard do Grafana provisionado: req/s por rota, 4xx e 5xx, cache hit rate
+
+## 8 · API, modelo, cookie e API Contextual (1,0)
+
+- [x] 3 entidades ou mais, com Model, migration e CRUD: User (`POST /users`, `GET /users`, `/me` GET/PUT/DELETE), Address (`/me/addresses`), Course (`/courses`) (etapa 3)
+- [x] N×N com pivô (`UserCourseModel`) e endpoints `POST /me/courses` e `DELETE /me/courses/:id` (etapa 3)
+- [x] 1×N com FK (`addresses.user_id`) (etapa 3)
+- [x] `POST /users` público com bcrypt, `POST /login` com `bcrypt.compare` (etapa 1)
+- [x] Upload multipart validado (jpg, jpeg, png, gif, webp) em `POST /me/picture` e `GET /me/picture` devolvendo a imagem (etapa 3)
+- [x] Paginação com `page`, `limit`, `total`, `next`, `data` em `/users` e `/courses` (etapa 3)
+- [x] Cookie `auth_token` (`path=/`, `SameSite=Strict`, `max-age` igual ao do JWT) (etapa 1)
+- [x] `AuthMiddleware` único (token ausente, inválido e expirado, sempre 401) (etapa 3)
+- [x] Rotas `/me` com id só do token, nenhuma resposta com `password` (etapa 3)
+
+## 9 · Tipagem e generics (1,0)
+
+- [x] `strict: true`, `tsc --noEmit` limpo, sem `any` (o build do Docker roda `tsc --noEmit` antes do `vite build`) (etapa 4)
+- [x] Um tipo por entidade em `resources/js/types/` (User, Address, Course, Message), tipos derivados com `Omit`, `Pick`, `Partial` (etapa 4)
+- [x] Funções de API tipadas, `Paginated<T>`, `useAxios<T>` e generics próprios: `useForm<TValues>`, `createCrudApi<T, TCreate, TUpdate>`, `fetchPage<T>`, `Table<T>`, `RowActions<T>` (etapas 4 e 5)
+- [ ] `ClientToServerEvents` e `ServerToClientEvents`
+
+## 10 · Views React e fontes ECMAScript (1,0)
+
+- [x] V1 login e cadastro (testada no navegador: validação, erro 401, cadastro, login com cookie) (etapa 4)
+- [x] V2 lista paginada (selo HIT/MISS pronto, mostra "—" até o Redis) · V3 perfil · V4 upload com preview · V5 endereços · V6 CRUD de cursos · V7 matrícula N×N (etapa 5, testadas no navegador)
+- [x] V8 busca com debounce de 300 ms (`useDebounce<T>`; 13 teclas = 1 requisição, testado) (etapa 6)
+- [ ] V9 chat (etapa 8)
+- [x] 3 estados (loading, erro, sucesso) em toda tela, 401 volta ao login (testado), Header com botão de sair (etapa 5)
+- [ ] ESM, sem `else`, sem `let` e sem `var`, sem `require` ✔ até aqui · Vite com `root: 'resources'`, um HTML por view, HMR em container separado (profile `dev`) ✔
+
+## Documentação
+
+- [x] `docs/modelo.md` (erDiagram com 1×N, pivô N×N e campo de imagem)
+- [ ] `docs/arquitetura.md` (entrypoints, redes, portas, fluxo do chat), batendo com o compose
