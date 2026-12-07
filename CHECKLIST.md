@@ -30,7 +30,7 @@ Legenda: `[x]` feito e validado · `[ ]` pendente. Atualizado ao fim de cada eta
 
 ## 3 · Unidades de execução e entrypoints (1,5)
 
-- [ ] `_web.js` ✔, `_command.js` ✔, `_worker.js --queue=x` ✔ (etapa 6), `_websocket.js` (etapa 8), `_mcp.js` (etapa 9)
+- [ ] `_web.js` ✔, `_command.js` ✔, `_worker.js --queue=x` ✔ (etapa 6), `_websocket.js` ✔ (etapa 8), `_mcp.js` (etapa 9)
 - [x] Fábricas (`createEvent`, `createJob`, `createCommand`, `createTool`) validando as entradas (etapa 2, testadas)
 - [x] Loaders varrem as pastas, unidade nova = arquivo novo (`loadCommands`, `loadJobs`, `loadEvents`, `loadTools`)
 - [x] Commands `migrate`, `seed` (usuário `teste@faculdade.com` / `123456`, senha em bcrypt) e `reindex` (etapa 6)
@@ -40,11 +40,11 @@ Legenda: `[x]` feito e validado · `[ ]` pendente. Atualizado ao fim de cada eta
 
 ## 4 · Websocket, Events, Worker e Jobs (1,5)
 
-- [ ] `chat:join` (confere N×N pelo Service), `chat:message`, `chat:typing` em `app/Events/Chat/`
-- [ ] JWT do cookie no handshake (`io.use`), `socket.data.userId`
-- [ ] Exchange fanout e fila dinâmica por servidor websocket
-- [ ] `SaveMessageJob` (fila `save-message`, etapa 8) e `SyncElasticJob` (fila `sync-elastic`, container `nodeworkersyncelastic-container`) ✔ (etapa 6), um container cada
-- [ ] Logs dos workers no README
+- [x] `chat:join` (confere N×N pelo Service), `chat:message`, `chat:typing` em `app/Events/Chat/` (etapa 8: não matriculado recusado, mensagem vazia recusada, "digitando" testado)
+- [x] JWT do cookie no handshake (`io.use`), `socket.data.userId` (etapa 8: sem cookie e com token inválido dão 401 no handshake)
+- [x] Exchange fanout e fila dinâmica por servidor websocket (etapa 8: testado com 2 servidores, `--scale nodewebsocket-container=2`)
+- [x] `SaveMessageJob` (fila `save-message`, container `nodeworkersavemessage-container`) ✔ (etapa 8) e `SyncElasticJob` (fila `sync-elastic`, container `nodeworkersyncelastic-container`) ✔ (etapa 6), um container cada
+- [x] Logs dos workers no README (etapa 8)
 
 ## 5 · Elasticsearch e Redis (1,0)
 
@@ -83,14 +83,14 @@ Legenda: `[x]` feito e validado · `[ ]` pendente. Atualizado ao fim de cada eta
 - [x] `strict: true`, `tsc --noEmit` limpo, sem `any` (o build do Docker roda `tsc --noEmit` antes do `vite build`) (etapa 4)
 - [x] Um tipo por entidade em `resources/js/types/` (User, Address, Course, Message), tipos derivados com `Omit`, `Pick`, `Partial` (etapa 4)
 - [x] Funções de API tipadas, `Paginated<T>`, `useAxios<T>` e generics próprios: `useForm<TValues>`, `createCrudApi<T, TCreate, TUpdate>`, `fetchPage<T>`, `Table<T>`, `RowActions<T>` (etapas 4 e 5)
-- [ ] `ClientToServerEvents` e `ServerToClientEvents`
+- [x] `ClientToServerEvents` e `ServerToClientEvents` (`types/socket.ts`), `Ack<T>`, `ChatMessage = Omit<Message, 'id'> & { key }` e `emitWithAck<E>` genérico (etapa 8)
 
 ## 10 · Views React e fontes ECMAScript (1,0)
 
 - [x] V1 login e cadastro (testada no navegador: validação, erro 401, cadastro, login com cookie) (etapa 4)
 - [x] V2 lista paginada (selo HIT/MISS do Redis, testado no navegador na etapa 7) · V3 perfil · V4 upload com preview · V5 endereços · V6 CRUD de cursos · V7 matrícula N×N (etapa 5, testadas no navegador)
 - [x] V8 busca com debounce de 300 ms (`useDebounce<T>`; 13 teclas = 1 requisição, testado) (etapa 6)
-- [ ] V9 chat (etapa 8)
+- [x] V9 chat (etapa 8: conversa ao vivo entre o navegador e outra usuária, histórico, "digitando", troca de sala)
 - [x] 3 estados (loading, erro, sucesso) em toda tela, 401 volta ao login (testado), Header com botão de sair (etapa 5)
 - [ ] ESM, sem `else`, sem `let` e sem `var`, sem `require` ✔ até aqui · Vite com `root: 'resources'`, um HTML por view, HMR em container separado (profile `dev`) ✔
 

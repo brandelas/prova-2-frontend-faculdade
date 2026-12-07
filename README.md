@@ -56,6 +56,7 @@ E-mail: `teste@faculdade.com` · Senha: `123456` (criado pelo `seed`, com a senh
 | V6 | `/courses` | CRUD de cursos (`/courses`) |
 | V7 | `/enrollment` | matrícula N×N com caixas de seleção (`/me/courses`) |
 | V8 | `/search` | busca no Elasticsearch com debounce de 300 ms |
+| V9 | `/chat` | chat em tempo real por curso (só as salas em que a pessoa está matriculada), com "digitando..." |
 
 ## API
 
@@ -80,6 +81,46 @@ curl -c cookie.txt -X POST http://localhost:8080/api/login -d email=teste@faculd
 curl -b cookie.txt http://localhost:8080/api/me
 curl -b cookie.txt "http://localhost:8080/api/users?page=1&limit=5"
 ```
+
+## Chat em tempo real (websocket)
+
+O chat roda no `nodewebsocket-container` (`_websocket.js`, Socket.IO na porta 3001, sem `ports:`). O navegador conecta em `/socket.io/` na mesma origem, e o Nginx faz o upgrade para websocket.
+
+- **Autenticação no handshake:** um `io.use` lê o `auth_token` do cabeçalho `Cookie` e confere o JWT com o mesmo `TokenService` do `AuthMiddleware`. O id vai para `socket.data.userId`. Sem token, ou com token inválido ou expirado, a conexão é recusada com status 401, e a tela volta ao login.
+- **Salas:** cada curso é uma sala (`course:<id>`). Só entra quem está matriculado (N×N).
+
+| Event (`app/Events/Chat/`) | Payload | O que faz |
+| --- | --- | --- |
+| `chat:join` (`JoinChatEvent`) | `{ courseId }` | confere a matrícula pelo `EnrollmentService.isEnrolled`, entra na sala e responde com as últimas 50 mensagens |
+| `chat:message` (`SendMessageEvent`) | `{ courseId, content }` | valida (1 a 1000 caracteres), despacha o `SaveMessageJob` e publica no exchange fanout |
+| `chat:typing` (`TypingEvent`) | `{ courseId, isTyping }` | avisa a sala que alguém está digitando; nada é gravado |
+
+Todo Event responde num ack `{ ok: true, data }` ou `{ ok: false, error }`. No frontend, os eventos são tipados por `ClientToServerEvents` e `ServerToClientEvents` (`resources/js/types/socket.ts`).
+
+**Fluxo de uma mensagem:**
+
+1. O navegador envia `chat:message`, que roda o `SendMessageEvent`.
+2. O Event despacha o `SaveMessageJob` na fila durável `save-message`. O `nodeworkersavemessage-container` grava a mensagem no Postgres. O Event nunca grava no banco.
+3. O Event publica no exchange fanout `chat`. Cada servidor websocket tem a sua fila dinâmica (exclusiva) ligada a esse exchange e entrega a mensagem com `io.to('course:<id>')`.
+
+Com o fanout, dois servidores websocket entregam a mesma mensagem. Isso foi testado com `docker compose up -d --scale nodewebsocket-container=2`: uma usuária conectada no servidor 1 falou, a outra, conectada no servidor 2, recebeu. O painel do RabbitMQ mostrou duas filas `amq.gen-...` ligadas ao exchange `chat`.
+
+## Logs dos workers
+
+Um container por fila, cada um com o seu `command:`:
+
+```sh
+docker compose logs -f nodeworkersyncelastic-container nodeworkersavemessage-container
+```
+
+```text
+nodeworkersyncelastic-container-1  | Worker ouvindo a fila "sync-elastic" com os Jobs: SyncElasticJob
+nodeworkersyncelastic-container-1  | [sync-elastic] SyncElasticJob OK em 116ms {"payload":{"userId":1},"result":{"action":"index","result":"updated"}}
+nodeworkersavemessage-container-1  | Worker ouvindo a fila "save-message" com os Jobs: SaveMessageJob
+nodeworkersavemessage-container-1  | [save-message] SaveMessageJob OK em 8ms {"payload":{"course_id":2,"user_id":2,"content":"Oi, Eloísa! Aqui é a Ana...","created_at":"2026-12-07T20:08:07.857Z"},"result":{"id":3,"course_id":2}}
+```
+
+Se um Job falha, o worker tenta de novo até 3 vezes, esperando 3 s, depois 6 s. Depois disso, descarta a mensagem com um log de erro.
 
 ## Cache Redis (cache-aside)
 
@@ -111,7 +152,7 @@ Este modo é separado do build e fica num container próprio, que só sobe quand
 docker compose --profile dev up -d nodevitehmr-container
 ```
 
-A tela abre em http://localhost:5173/login.html e recarrega a cada alteração em `resources/`. O Vite repassa o `/api` ao `nodeweb` pela `edge-network`. Essa porta só é publicada nesse modo, e só para desenvolvimento.
+A tela abre em http://localhost:5173/login.html e recarrega a cada alteração em `resources/`. O Vite repassa o `/api` ao `nodeweb` e o `/socket.io` ao `nodewebsocket`, pela `edge-network`. Essa porta só é publicada nesse modo, e só para desenvolvimento.
 
 ## Diagramas
 
@@ -120,4 +161,4 @@ A tela abre em http://localhost:5173/login.html e recarrega a cada alteração e
 
 ## O que não ficou pronto
 
-Em andamento (o projeto está sendo construído por etapas): websocket e chat (V9), servidor MCP, Prometheus e Grafana, provas de rede e diagrama de arquitetura.
+Em andamento (o projeto está sendo construído por etapas): servidor MCP, Prometheus e Grafana, provas de rede e diagrama de arquitetura.
