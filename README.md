@@ -42,6 +42,103 @@ Variáveis do `.env` que **precisam ser preenchidas**: nenhuma. O `.env.example`
 | Grafana (painel provisionado) | http://localhost:3002 (usuário e senha: `GRAFANA_USER` / `GRAFANA_PASSWORD` do `.env`) |
 | Painel do RabbitMQ | http://localhost:15672 (usuário e senha: `RABBITMQ_USER` / `RABBITMQ_PASSWORD` do `.env`) |
 
+## Redes e portas
+
+Duas redes, como na tabela 7.1 do briefing. O desenho completo está em [docs/arquitetura.md](docs/arquitetura.md).
+
+- **`edge-network` (fronteira):** `nginx`, e as pontes `nodeweb`, `nodewebsocket`, `nodemcp` e `grafana`. O `nodevitehmr`, do profile `dev`, também fica aqui.
+- **`data-network` (dados):** as mesmas pontes, mais `postgres`, `rabbitmq`, `elasticsearch`, `redis`, `prometheus`, os dois workers e o `nodecommand` (profile `command`).
+- **Sem rede:** o `nodevitecompiler-container` (`network_mode: none`). Ele só escreve no `public-volume`.
+
+Portas publicadas no host:
+
+| Porta | Container | Por quê |
+| --- | --- | --- |
+| `8080` (`NGINX_PORT`) | `nginx-container` | a aplicação: estáticos, `/api/` e `/socket.io/` |
+| `3003` (`MCP_PORT`) | `nodemcp-container` | a IA (harness) precisa alcançar o MCP |
+| `3002` (`GRAFANA_PORT`) | `grafana-container` | o painel de observabilidade |
+| `15672` (`RABBITMQ_PANEL_PORT`) | `rabbitmq-container` | **só o painel de gestão**, para conferir filas, o exchange `chat` e as filas dinâmicas. A porta AMQP 5672 não é publicada |
+| `5173` (`VITE_HMR_PORT`) | `nodevitehmr-container` | só no profile `dev`; não sobe no `docker compose up` |
+
+Postgres, Elasticsearch, Redis, Prometheus, `nodeweb` e `nodewebsocket` **não têm `ports:`**.
+
+### Os 4 testes de rede
+
+Saídas reais, coletadas com a stack no ar. No Linux e no Mac, o teste 2 é `nc -zv localhost 5432`. A imagem Node traz o `netcat` só para estes testes.
+
+**1. `docker network inspect`:** os containers de cada rede batem com a tabela acima.
+
+```sh
+docker network inspect prova-2-frontend-faculdade_edge-network -f '{{range .Containers}}{{.Name}}{{"
+"}}{{end}}'
+docker network inspect prova-2-frontend-faculdade_data-network -f '{{range .Containers}}{{.Name}}{{"
+"}}{{end}}'
+```
+
+```text
+== edge-network
+grafana-container
+nginx-container
+nodemcp-container
+nodeweb-container
+nodewebsocket-container
+== data-network
+elasticsearch-container
+grafana-container
+nodemcp-container
+nodeweb-container
+nodewebsocket-container
+nodeworkersavemessage-container
+nodeworkersyncelastic-container
+postgres-container
+prometheus-container
+rabbitmq-container
+redis-container
+```
+
+O prefixo `prova-2-frontend-faculdade-` e o sufixo `-1` foram tirados dos nomes. O `nodecommand-container` só aparece na `data-network` enquanto um `docker compose run` está rodando.
+
+**2. Do host, as portas de dados são recusadas:**
+
+```powershell
+foreach ($p in 5432, 9200, 6379, 5672) { Test-NetConnection localhost -Port $p -InformationLevel Quiet }
+```
+
+```text
+localhost:5432 -> recusado
+localhost:9200 -> recusado
+localhost:6379 -> recusado
+localhost:5672 -> recusado
+```
+
+As portas 3000 (`nodeweb`), 3001 (`nodewebsocket`) e 9090 (`prometheus`) também são recusadas.
+
+**3. De dentro do Nginx, a conexão falha.** O Nginx não está na `data-network`, então nem resolve os nomes:
+
+```sh
+docker compose exec nginx-container nc -zv -w 2 postgres_host 5432
+```
+
+```text
+nc: bad address 'postgres_host'
+nc: bad address 'redis_host'
+nc: bad address 'elasticsearch_host'
+nc: bad address 'rabbitmq_host'
+```
+
+**4. De dentro do `nodeweb`, conecta.** Ele é a ponte entre as duas redes:
+
+```sh
+docker compose exec nodeweb-container nc -zv -w 2 postgres_host 5432
+```
+
+```text
+Connection to postgres_host (172.20.0.3) 5432 port [tcp/*] succeeded!
+Connection to redis_host (172.20.0.5) 6379 port [tcp/*] succeeded!
+Connection to elasticsearch_host (172.20.0.2) 9200 port [tcp/*] succeeded!
+Connection to rabbitmq_host (172.20.0.4) 5672 port [tcp/*] succeeded!
+```
+
 ## Usuário de teste
 
 E-mail: `teste@faculdade.com` · Senha: `123456` (criado pelo `seed`, com a senha em bcrypt)
@@ -109,7 +206,7 @@ Com o fanout, dois servidores websocket entregam a mesma mensagem. Isso foi test
 
 ## Servidor MCP
 
-O `nodemcp-container` (`_mcp.js`) expõe as Tools de `app/Tools/` para uma IA, em http://localhost:3003/mcp (Streamable HTTP, sem sessão). Ele só está na `data-network`, porque lê o Postgres, o Elasticsearch e o Redis. A porta publicada é a porta de entrada da IA. Também roda em stdio: `docker compose exec -T nodemcp-container node _mcp.js --transport=stdio`.
+O `nodemcp-container` (`_mcp.js`) expõe as Tools de `app/Tools/` para uma IA, em http://localhost:3003/mcp (Streamable HTTP, sem sessão). É uma ponte, como na tabela de redes do briefing: a IA chega pela `edge-network` (porta publicada) e ele lê o Postgres, o Elasticsearch e o Redis pela `data-network`. Também roda em stdio: `docker compose exec -T nodemcp-container node _mcp.js --transport=stdio`.
 
 | Tool | Argumentos (zod, todos com `.describe()`) | Chama | Quando não usar |
 | --- | --- | --- | --- |
@@ -123,13 +220,28 @@ A `createTool` recusa a Tool que tiver nome fora de `snake_case`, descrição se
 
 ```sh
 # tools/list
-curl -s http://localhost:3003/mcp -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream'   -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
+curl -s http://localhost:3003/mcp -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
 
 # tools/call: busca tolerante a erro ("jualiana" acha "Juliana Ribeiro")
-curl -s http://localhost:3003/mcp -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream'   -d '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"buscar_usuarios","arguments":{"texto":"jualiana"}}}'
+curl -s http://localhost:3003/mcp -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' -d '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"buscar_usuarios","arguments":{"texto":"jualiana"}}}'
 
 # tools/call: o que a turma de Ciência da Computação (curso 2) conversou
-curl -s http://localhost:3003/mcp -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream'   -d '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"ultimas_mensagens_da_sala","arguments":{"curso_id":2,"limite":5}}}'
+curl -s http://localhost:3003/mcp -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' -d '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"ultimas_mensagens_da_sala","arguments":{"curso_id":2,"limite":5}}}'
+```
+
+Resultado, resumido:
+
+```text
+tools/list → 3 Tools
+  - ultimas_mensagens_da_sala  args: curso_id* (Id do curso (a sala). Descubra com listar_cursos.), limite
+  - listar_cursos              args: pagina, limite
+  - buscar_usuarios            args: texto* (Nome, parte do nome ou e-mail da pessoa procurada...), pagina, limite
+
+tools/call buscar_usuarios {"texto":"jualiana"}
+  {"page":1,"limit":10,"total":1,"next":null,"data":[{"id":10,"name":"Juliana Ribeiro","email":"juliana@faculdade.com","score":3.94}]}
+
+tools/call ultimas_mensagens_da_sala {"curso_id":999}
+  isError: true → "Curso não encontrado"
 ```
 
 **Ligando numa IA (Claude Code):**
@@ -221,4 +333,4 @@ A tela abre em http://localhost:5173/login.html e recarrega a cada alteração e
 
 ## O que não ficou pronto
 
-Em andamento (o projeto está sendo construído por etapas): provas de rede e diagrama de arquitetura.
+- A prova do MCP com uma pergunta feita a uma IA ainda vai ser colada na seção "Servidor MCP". `tools/list` e `tools/call` já estão provados ali.

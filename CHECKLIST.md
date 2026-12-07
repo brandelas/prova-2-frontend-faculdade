@@ -20,13 +20,13 @@ Legenda: `[x]` feito e validado · `[ ]` pendente. Atualizado ao fim de cada eta
 - [x] Build todo no Docker (`down -v` e depois `up` recria o site, testado; `public/` não existe no host) (etapa 4)
 - [x] Volumes nomeados: Postgres, Elasticsearch, RabbitMQ, Prometheus, Grafana (etapa 10)
 - [x] Segredos só no `.env` (`.env` no .gitignore, `.env.example` sem segredo real)
-- [ ] README e diagramas coerentes com o compose
+- [x] README e diagramas coerentes com o compose (etapa 11: os 15 containers, as redes, as portas e os volumes do diagrama conferidos contra o `docker compose config`)
 
 ## 2 · Redes: fronteira e dados (1,0)
 
-- [ ] `edge-network` e `data-network` conforme a tabela 7.1
+- [x] `edge-network` e `data-network` conforme a tabela 7.1 (etapa 11; o `nodemcp` virou ponte na etapa 10)
 - [x] Postgres, RabbitMQ, Elasticsearch e Redis só na data-network e sem `ports:` (o RabbitMQ publica só o painel 15672) (etapa 7: Redis recusado do host e do Nginx, alcançado pelo nodeweb)
-- [ ] 4 testes no README: `network inspect`, `nc` do host (recusa), `nc` do Nginx (falha), `nc` do nodeweb (conecta)
+- [x] 4 testes no README: `network inspect`, `nc` do host (recusa), `nc` do Nginx (falha), `nc` do nodeweb (conecta) (etapa 11, saídas reais)
 
 ## 3 · Unidades de execução e entrypoints (1,5)
 
@@ -34,9 +34,9 @@ Legenda: `[x]` feito e validado · `[ ]` pendente. Atualizado ao fim de cada eta
 - [x] Fábricas (`createEvent`, `createJob`, `createCommand`, `createTool`) validando as entradas (etapa 2, testadas)
 - [x] Loaders varrem as pastas, unidade nova = arquivo novo (`loadCommands`, `loadJobs`, `loadEvents`, `loadTools`)
 - [x] Commands `migrate`, `seed` (usuário `teste@faculdade.com` / `123456`, senha em bcrypt) e `reindex` (etapa 6)
-- [ ] Nome por papel (`XxxController`, `XxxEvent`, `XxxJob`, `XxxCommand`, `XxxTool`)
+- [x] Nome por papel (`XxxController`, `XxxEvent`, `XxxJob`, `XxxCommand`, `XxxTool`) (conferido na etapa 11)
 - [ ] Regra de negócio em `app/Services`, unidades finas
-- [ ] Um `command:` por container
+- [x] Um `command:` por container (conferido no `docker compose config` na etapa 11)
 
 ## 4 · Websocket, Events, Worker e Jobs (1,5)
 
@@ -97,4 +97,4 @@ Legenda: `[x]` feito e validado · `[ ]` pendente. Atualizado ao fim de cada eta
 ## Documentação
 
 - [x] `docs/modelo.md` (erDiagram com 1×N, pivô N×N e campo de imagem)
-- [ ] `docs/arquitetura.md` (entrypoints, redes, portas, fluxo do chat), batendo com o compose
+- [x] `docs/arquitetura.md` (entrypoints, redes, portas, fluxo do chat), batendo com o compose (etapa 11)
