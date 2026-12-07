@@ -16,6 +16,6 @@ export function parsePagination(query = {}) {
 
 /** Formato paginado da API: next é o número da próxima página ou null. */
 export function toPaginated({ page, limit }, total, data) {
-    const hasNext = page * limit < total
-    return { page, limit, total, next: hasNext ? page + 1 : null, data }
+    const isNextAvailable = page * limit < total
+    return { page, limit, total, next: isNextAvailable ? page + 1 : null, data }
 }

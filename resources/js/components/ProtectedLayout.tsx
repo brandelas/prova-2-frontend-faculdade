@@ -4,7 +4,7 @@ import { getMe } from '../api/meApi'
 import { LOGIN_PAGE } from '../api/_clientApi'
 import { useAxios } from '../hooks/useAxios'
 import { CurrentUserContext } from '../hooks/useCurrentUser'
-import { hasAuthCookie } from '../utils/authCookie'
+import { isAuthCookiePresent } from '../utils/authCookie'
 import { Alert } from './Alert'
 import { Header } from './Header'
 import { Loading } from './Loading'
@@ -18,7 +18,7 @@ interface ProtectedLayoutProps {
  * (token inválido ou expirado → 401 → o cliente Axios apaga o cookie e volta ao login).
  */
 export function ProtectedLayout({ children }: ProtectedLayoutProps) {
-    const isLoggedIn = hasAuthCookie()
+    const isLoggedIn = isAuthCookiePresent()
     const { data: user, error, isLoading, reload } = useAxios((signal) => getMe(signal), [])
 
     useEffect(() => {

@@ -20,10 +20,10 @@ export function SearchView() {
     const [page, setPage] = useState<number>(1)
     const debouncedText = useDebounce(text.trim(), DEBOUNCE_MS)
     const isTyping = text.trim() !== debouncedText
-    const hasQuery = debouncedText.length > 0
+    const isQueryFilled = debouncedText.length > 0
 
     const { data, error, isLoading } = useAxios(
-        (signal) => (hasQuery ? searchUsers(debouncedText, { page, limit: PAGE_SIZE }, signal) : Promise.resolve(EMPTY_PAGE)),
+        (signal) => (isQueryFilled ? searchUsers(debouncedText, { page, limit: PAGE_SIZE }, signal) : Promise.resolve(EMPTY_PAGE)),
         [debouncedText, page]
     )
 
@@ -49,10 +49,10 @@ export function SearchView() {
                 <input ref={inputRef} type="search" value={text} onChange={handleTextChange} placeholder="Digite um nome ou e-mail" />
             </label>
 
-            {(isTyping || (hasQuery && isLoading)) && <Loading label="Buscando..." />}
+            {(isTyping || (isQueryFilled && isLoading)) && <Loading label="Buscando..." />}
             <Alert kind="error" message={error} />
 
-            {!isTyping && !isLoading && hasQuery && data && (
+            {!isTyping && !isLoading && isQueryFilled && data && (
                 <>
                     <p className="muted">{data.total} resultado(s) para "{debouncedText}"</p>
                     <ul className="list">
@@ -63,7 +63,7 @@ export function SearchView() {
                             </li>
                         ))}
                     </ul>
-                    <Pagination page={page} total={data.total} hasNext={data.next !== null} isLoading={isLoading} onPrevious={handlePrevious} onNext={handleNext} />
+                    <Pagination page={page} total={data.total} isNextAvailable={data.next !== null} isLoading={isLoading} onPrevious={handlePrevious} onNext={handleNext} />
                 </>
             )}
         </section>

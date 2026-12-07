@@ -96,7 +96,7 @@ export function CoursesView() {
                 <Pagination
                     page={page}
                     total={data?.total ?? 0}
-                    hasNext={data?.next !== null && data?.next !== undefined}
+                    isNextAvailable={data?.next !== null && data?.next !== undefined}
                     isLoading={isLoading}
                     onPrevious={handlePrevious}
                     onNext={handleNext}

@@ -36,7 +36,7 @@ export function EnrollmentView() {
     }, [data])
 
     const { toAttach, toDetach } = diffSelection(data?.enrolledIds ?? [], selectedIds)
-    const hasChanges = toAttach.length > 0 || toDetach.length > 0
+    const isChanged = toAttach.length > 0 || toDetach.length > 0
 
     const handleToggle = (event: ChangeEvent<HTMLInputElement>): void => {
         setSelectedIds((current) => toggleCourse(current, Number(event.target.value)))
@@ -88,8 +88,8 @@ export function EnrollmentView() {
             <Alert kind="success" message={successMessage} />
 
             <div className="actions">
-                <button type="button" className="button button-primary" onClick={handleSave} disabled={isSaving || !hasChanges}>{isSaving ? 'Salvando...' : 'Salvar matrícula'}</button>
-                <button type="button" className="button" onClick={handleReset} disabled={isSaving || !hasChanges}>Desfazer</button>
+                <button type="button" className="button button-primary" onClick={handleSave} disabled={isSaving || !isChanged}>{isSaving ? 'Salvando...' : 'Salvar matrícula'}</button>
+                <button type="button" className="button" onClick={handleReset} disabled={isSaving || !isChanged}>Desfazer</button>
             </div>
         </section>
     )
