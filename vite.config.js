@@ -30,6 +30,11 @@ export default defineConfig({
             '/api': {
                 target: process.env.API_PROXY_TARGET ?? 'http://nodeweb_host:3000',
                 rewrite: (url) => url.replace(/^\/api/, '')
+            },
+            // Websocket do chat: o HMR também repassa o /socket.io/ (com upgrade) ao nodewebsocket
+            '/socket.io': {
+                target: process.env.WS_PROXY_TARGET ?? 'http://nodewebsocket_host:3001',
+                ws: true
             }
         }
     }

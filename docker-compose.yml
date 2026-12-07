@@ -50,6 +50,8 @@ services:
         condition: service_completed_successfully
       nodeweb-container:
         condition: service_started
+      nodewebsocket-container:
+        condition: service_started
     restart: unless-stopped
     networks:
       - edge-network
@@ -78,6 +80,7 @@ services:
       - "${VITE_HMR_PORT:-5173}:5173"
     depends_on:
       - nodeweb-container
+      - nodewebsocket-container
     networks:
       - edge-network
 
@@ -96,6 +99,21 @@ services:
       data-network:
         aliases:
           - nodeweb_host
+
+  # NODE WEBSOCKET (_websocket.js): Socket.IO + Events do chat. Ponte entre as duas redes:
+  # o Nginx chega por /socket.io/ pela edge; daqui alcança RabbitMQ (exchange fanout) e Postgres pela data. Sem "ports:"
+  nodewebsocket-container:
+    <<: *node
+    command: ["node", "_websocket.js", "--exchange=chat", "--port=3001"]
+    depends_on: *data-dependencies
+    restart: unless-stopped
+    networks:
+      edge-network:
+        aliases:
+          - nodewebsocket_host
+      data-network:
+        aliases:
+          - nodewebsocket_host
 
   # NODE COMMAND (_command.js): efêmero, roda com "docker compose run --rm"
   nodecommand-container:
@@ -117,6 +135,15 @@ services:
       <<: *data-dependencies
       elasticsearch-container:
         condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - data-network
+
+  # WORKER da fila save-message (_worker.js): roda o SaveMessageJob, o ÚNICO que grava mensagens do chat no Postgres
+  nodeworkersavemessage-container:
+    <<: *node
+    command: ["node", "_worker.js", "--queue=save-message"]
+    depends_on: *data-dependencies
     restart: unless-stopped
     networks:
       - data-network
