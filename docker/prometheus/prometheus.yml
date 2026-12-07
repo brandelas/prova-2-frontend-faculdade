@@ -1,0 +1,17 @@
+# Prometheus: busca (pull) o /metrics a cada 5 s pela data-network. Nada disso é alcançável pelo navegador.
+global:
+  scrape_interval: 5s
+  evaluation_interval: 5s
+
+scrape_configs:
+  # API (Controllers): http_requests_total, cache_hits_total, cache_misses_total, jobs_dispatched_total (SyncElasticJob)
+  - job_name: nodeweb
+    metrics_path: /metrics
+    static_configs:
+      - targets: ['nodeweb_host:3000']
+
+  # Websocket (Events): jobs_dispatched_total do SaveMessageJob
+  - job_name: nodewebsocket
+    metrics_path: /metrics
+    static_configs:
+      - targets: ['nodewebsocket_host:3001']

@@ -1,0 +1,11 @@
+# Painéis provisionados a partir dos arquivos JSON versionados em docker/grafana/dashboards
+apiVersion: 1
+
+providers:
+  - name: faculdade
+    folder: Faculdade
+    type: file
+    disableDeletion: true
+    allowUiUpdates: false
+    options:
+      path: /etc/grafana/dashboards

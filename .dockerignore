@@ -6,3 +6,5 @@ storage/users/*
 .claude
 docs
 *.md
+docker/prometheus
+docker/grafana
