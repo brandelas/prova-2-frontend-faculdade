@@ -29,7 +29,8 @@ async function connectWithRetry(attempt = 1) {
 
 async function openChannel() {
     const connection = await connectWithRetry()
-    const channel = await connection.createChannel()
+    // Canal com confirmação: o broker avisa quando recebeu cada mensagem (nenhum Job se perde no close)
+    const channel = await connection.createConfirmChannel()
 
     connection.on('close', () => {
         state.connection = null
@@ -53,11 +54,24 @@ async function getChannel() {
 
 const toBuffer = (message) => Buffer.from(JSON.stringify(message))
 
-/** Fila durável de Jobs: publica uma mensagem persistente. */
+/**
+ * Fila durável de Jobs: publica uma mensagem persistente e só resolve quando o RabbitMQ confirma
+ * que recebeu. Sem isso, um Command que fecha a conexão logo depois de despachar perde a última mensagem.
+ */
 async function publish(queue, message) {
     const channel = await getChannel()
     await channel.assertQueue(queue, { durable: true })
-    return channel.sendToQueue(queue, toBuffer(message), { persistent: true, contentType: 'application/json' })
+
+    return new Promise((resolve, reject) => {
+        channel.sendToQueue(queue, toBuffer(message), { persistent: true, contentType: 'application/json' }, (error) => {
+            if (error) {
+                reject(error)
+                return
+            }
+
+            resolve(true)
+        })
+    })
 }
 
 /** Consome a fila de Jobs, uma mensagem por vez (prefetch 1); onMessage decide ack/nack. */
