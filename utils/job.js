@@ -1,4 +1,5 @@
 import rabbit from '../database/connections/rabbit.js'
+import { jobsDispatchedTotal } from './metrics.js'
 
 /**
  * Fábrica de Job (unidade do entrypoint _worker.js).
@@ -21,6 +22,7 @@ export function createJob({ name, queue, handle }) {
 
     const dispatch = async (payload = {}) => {
         await rabbit.publish(queue, { job: name, payload, dispatchedAt: new Date().toISOString() })
+        jobsDispatchedTotal.inc({ job_name: name, queue })
     }
 
     return Object.freeze({ name, queue, handle, dispatch })

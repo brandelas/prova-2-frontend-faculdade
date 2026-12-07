@@ -7,6 +7,7 @@ import rabbit from './database/connections/rabbit.js'
 import loadEvents from './utils/loadEvents.js'
 import { isHttpError } from './utils/httpError.js'
 import ChatService, { roomOf } from './app/Services/ChatService.js'
+import { renderMetrics } from './utils/metrics.js'
 
 /**
  * Entrypoint do websocket: node _websocket.js --exchange=chat --port=3001
@@ -30,7 +31,15 @@ const PORT = Number(values.port)
 
 const events = await loadEvents(path.join(import.meta.dirname, 'app', 'Events'))
 
-const httpServer = http.createServer((request, response) => {
+/** Fora do /socket.io/: só o GET /metrics (Prometheus, pela data-network; o Nginx só repassa /socket.io/). */
+const httpServer = http.createServer(async (request, response) => {
+    if (request.method === 'GET' && request.url === '/metrics') {
+        const { contentType, body } = await renderMetrics()
+        response.writeHead(200, { 'Content-Type': contentType })
+        response.end(body)
+        return
+    }
+
     response.writeHead(404, { 'Content-Type': 'application/json' })
     response.end(JSON.stringify({ error: 'Rota não encontrada' }))
 })

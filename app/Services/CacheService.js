@@ -1,5 +1,6 @@
 import { setTimeout as wait } from 'node:timers/promises'
 import redis from '../../database/connections/redis.js'
+import { cacheHitsTotal, cacheMissesTotal } from '../../utils/metrics.js'
 
 /**
  * Cache-aside no Redis:
@@ -29,6 +30,9 @@ const withTimeout = (promise) => Promise.race([
 ])
 
 const warn = (action, error) => console.warn(`Cache ${action} ignorado: ${error.message}`)
+
+/** Namespace da chave (users:page=1:limit=10 → users): é o label das métricas de cache. */
+const namespaceOf = (key) => key.split(':')[0]
 
 /** Chave estável a partir dos parâmetros da listagem. */
 export const cacheKey = (namespace, params) =>
@@ -70,9 +74,11 @@ async function remember(key, loader) {
     const cached = await read(key)
 
     if (cached !== null) {
+        cacheHitsTotal.inc({ cache: namespaceOf(key) })
         return { value: cached, status: CACHE_HIT }
     }
 
+    cacheMissesTotal.inc({ cache: namespaceOf(key) })
     const value = await loader()
     await write(key, value)
 

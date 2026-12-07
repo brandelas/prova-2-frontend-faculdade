@@ -3,6 +3,9 @@ import express, { Router } from 'express'
 import ParseCookiesMiddleware from '../app/Http/Middlewares/ParseCookiesMiddleware.js'
 import AuthMiddleware from '../app/Http/Middlewares/AuthMiddleware.js'
 import UploadPictureMiddleware from '../app/Http/Middlewares/UploadPictureMiddleware.js'
+import MetricsMiddleware from '../app/Http/Middlewares/MetricsMiddleware.js'
+
+import MetricsController from '../app/Http/Controllers/Metrics/MetricsController.js'
 
 import LoginController from '../app/Http/Controllers/Auth/LoginController.js'
 import CreateUserController from '../app/Http/Controllers/User/CreateUserController.js'
@@ -38,9 +41,14 @@ import SearchUsersController from '../app/Http/Controllers/Search/SearchUsersCon
  */
 const router = Router()
 
+/** Primeiro de todos: mede toda requisição (method, route, status), inclusive as recusadas */
+router.use(MetricsMiddleware)
 router.use(ParseCookiesMiddleware)
 router.use(express.json())
 router.use(express.urlencoded({ extended: true }))
+
+/** Métricas para o Prometheus (data-network). O Nginx bloqueia /api/metrics: o navegador não chega aqui */
+router.get('/metrics', MetricsController)
 
 /** Públicas: as ÚNICAS rotas sem o cookie auth_token */
 router.post('/login', LoginController)
