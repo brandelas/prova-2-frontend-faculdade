@@ -24,10 +24,12 @@ git clone https://github.com/brandelas/prova-2-frontend-faculdade.git
 cd prova-2-frontend-faculdade
 cp .env.example .env
 docker compose up -d --build
-docker compose run --rm nodecommand-container migrate
-docker compose run --rm nodecommand-container seed
-docker compose run --rm nodecommand-container reindex
+docker compose run --rm nodecommand-container node _command.js migrate
+docker compose run --rm nodecommand-container node _command.js seed
+docker compose run --rm nodecommand-container node _command.js reindex
 ```
+
+O `nodecommand-container` é efêmero (profile `command`): só existe enquanto o `docker compose run` roda. O `reindex` despacha um `SyncElasticJob` por usuário, e quem indexa é o worker; por isso a busca (V8) fica pronta alguns segundos depois.
 
 O `docker compose up -d --build` também compila o frontend: o `nodevitecompiler-container` roda `tsc --noEmit` e `vite build`, grava o resultado no volume `public-volume` e termina. O Nginx só sobe depois que esse build termina com sucesso.
 
@@ -143,6 +145,25 @@ Connection to rabbitmq_host (172.20.0.4) 5672 port [tcp/*] succeeded!
 
 E-mail: `teste@faculdade.com` · Senha: `123456` (criado pelo `seed`, com a senha em bcrypt)
 
+O `seed` também cria outras 11 pessoas, todas com a senha `123456` (por exemplo `ana@faculdade.com`). Para testar o chat em duas abas, entre com a `teste@` numa janela normal e com a `ana@` numa janela anônima. As duas estão matriculadas em Ciência da Computação.
+
+## Como provar cada servidor
+
+| Item | Comando ou clique | Resultado esperado |
+| --- | --- | --- |
+| Redes (fronteira e dados) | `docker network inspect prova-2-frontend-faculdade_edge-network` (e `_data-network`) | a lista de containers da seção [Redes e portas](#redes-e-portas) |
+| Banco escondido | `nc -zv localhost 5432` (no Windows: `Test-NetConnection localhost -Port 5432`) | recusa |
+| Nginx sem acesso aos dados | `docker compose exec nginx-container nc -zv -w 2 postgres_host 5432` | `bad address` |
+| `nodeweb` como ponte | `docker compose exec nodeweb-container nc -zv -w 2 postgres_host 5432` | `succeeded` |
+| Volume de estáticos | `docker compose down -v && docker compose up -d --build` e rodar de novo `migrate`, `seed` e `reindex` | o site volta sozinho, sem `public/` no host |
+| Fila e worker | `docker compose logs nodeworkersyncelastic-container nodeworkersavemessage-container` | `SyncElasticJob OK` e `SaveMessageJob OK` ([Logs dos workers](#logs-dos-workers)) |
+| Websocket | duas abas logadas (`teste@` e `ana@`) na sala Ciência da Computação, em `/chat` | mensagem, "digitando..." e lista de online nas duas ([print](#chat-em-tempo-real-websocket)) |
+| Elasticsearch | tela `/search`, digitando `elisa` ou `brandao` | acha "Eloísa Brandão" (tolera erro e acento) |
+| Cache Redis | `curl -i` na listagem duas vezes ([Cache Redis](#cache-redis-cache-aside)) | `X-Cache: MISS` e depois `HIT` |
+| MCP | `curl` do `tools/list` ([Servidor MCP](#servidor-mcp)) | as 3 Tools |
+| Observabilidade | http://localhost:3002, painel "Faculdade · API, cache e jobs" | gráficos com tráfego ([print](#observabilidade-prometheus-e-grafana)) |
+| `/metrics` fechado | `curl -i http://localhost:8080/api/metrics` | `404` |
+
 ## Telas
 
 | View | URL | O que faz |
@@ -187,10 +208,11 @@ O chat roda no `nodewebsocket-container` (`_websocket.js`, Socket.IO na porta 30
 
 - **Autenticação no handshake:** um `io.use` lê o `auth_token` do cabeçalho `Cookie` e confere o JWT com o mesmo `TokenService` do `AuthMiddleware`. O id vai para `socket.data.userId`. Sem token, ou com token inválido ou expirado, a conexão é recusada com status 401, e a tela volta ao login.
 - **Salas:** cada curso é uma sala (`course:<id>`). Só entra quem está matriculado (N×N).
+- **Quem está online:** fica no Redis (`ChatPresenceService`), compartilhado entre todos os servidores websocket. Cada entrada, troca de sala ou queda de conexão manda a lista nova para a sala (`chat:presence`). Duas abas da mesma pessoa contam como uma pessoa só.
 
 | Event (`app/Events/Chat/`) | Payload | O que faz |
 | --- | --- | --- |
-| `chat:join` (`JoinChatEvent`) | `{ courseId }` | confere a matrícula pelo `EnrollmentService.isEnrolled`, entra na sala e responde com as últimas 50 mensagens |
+| `chat:join` (`JoinChatEvent`) | `{ courseId }` | confere a matrícula pelo `EnrollmentService.isEnrolled` e entra na sala. Todos da sala recebem a nova lista de quem está online (`chat:presence`), e quem entrou recebe no ack as últimas 50 mensagens |
 | `chat:message` (`SendMessageEvent`) | `{ courseId, content }` | valida (1 a 1000 caracteres), despacha o `SaveMessageJob` e publica no exchange fanout |
 | `chat:typing` (`TypingEvent`) | `{ courseId, isTyping }` | avisa a sala que alguém está digitando; nada é gravado |
 
@@ -201,6 +223,8 @@ Todo Event responde num ack `{ ok: true, data }` ou `{ ok: false, error }`. No f
 1. O navegador envia `chat:message`, que roda o `SendMessageEvent`.
 2. O Event despacha o `SaveMessageJob` na fila durável `save-message`. O `nodeworkersavemessage-container` grava a mensagem no Postgres. O Event nunca grava no banco.
 3. O Event publica no exchange fanout `chat`. Cada servidor websocket tem a sua fila dinâmica (exclusiva) ligada a esse exchange e entrega a mensagem com `io.to('course:<id>')`.
+
+![Chat da sala Ciência da Computação: mensagem, resposta, "digitando..." e lista de online](docs/img/chat.jpg)
 
 Com o fanout, dois servidores websocket entregam a mesma mensagem. Isso foi testado com `docker compose up -d --scale nodewebsocket-container=2`: uma usuária conectada no servidor 1 falou, a outra, conectada no servidor 2, recebeu. O painel do RabbitMQ mostrou duas filas `amq.gen-...` ligadas ao exchange `chat`.
 

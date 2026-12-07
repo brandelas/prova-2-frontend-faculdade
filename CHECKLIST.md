@@ -6,7 +6,7 @@ Legenda: `[x]` feito e validado · `[ ]` pendente. Atualizado ao fim de cada eta
 
 - [x] Repositório NOVO, vazio, PÚBLICO (não é fork): https://github.com/brandelas/prova-2-frontend-faculdade (conferido na API do GitHub: public, fork false)
 - [x] `.env`, `node_modules` e `public/` fora do git (só `.env.example`)
-- [ ] README no template do professor, testado numa pasta limpa (versão inicial na etapa 5; completa na etapa 11)
+- [x] README no template do professor, testado numa pasta limpa (etapa 12: cópia só com os arquivos do git, `cp .env.example .env`, `up -d --build`, migrate, seed e reindex, login, cache, busca, chat, MCP, Prometheus e Grafana conferidos; depois `down -v` e `up` de novo recriando o site)
 - [ ] Fork do repo do professor só para o PR, branch `2325096-prova-2`
 - [ ] Diretório `2325096-prova-2/entrega.md` no formato do template (Repositório / Integrante 1 / Nome / RA)
 - [ ] PR com o título `PROVA-2 · 2325096 · Eloísa Brandão`, aberto até 15/12/2026 23:59:59.999
@@ -15,7 +15,7 @@ Legenda: `[x]` feito e validado · `[ ]` pendente. Atualizado ao fim de cada eta
 
 ## 1 · Docker Compose, volume de estáticos, `.env` e entrega (1,0)
 
-- [ ] `docker compose up -d --build` sobe tudo, sem passo escondido
+- [x] `docker compose up -d --build` sobe tudo, sem passo escondido (etapa 12, na pasta limpa: 12 containers no ar e o compilador sai com 0; Commands no formato do template `docker compose run --rm nodecommand-container node _command.js migrate`)
 - [x] `public-volume` escrito pelo `nodevitecompiler-container` e montado `:ro` no Nginx (etapa 4)
 - [x] Build todo no Docker (`down -v` e depois `up` recria o site, testado; `public/` não existe no host) (etapa 4)
 - [x] Volumes nomeados: Postgres, Elasticsearch, RabbitMQ, Prometheus, Grafana (etapa 10)
@@ -35,7 +35,7 @@ Legenda: `[x]` feito e validado · `[ ]` pendente. Atualizado ao fim de cada eta
 - [x] Loaders varrem as pastas, unidade nova = arquivo novo (`loadCommands`, `loadJobs`, `loadEvents`, `loadTools`)
 - [x] Commands `migrate`, `seed` (usuário `teste@faculdade.com` / `123456`, senha em bcrypt) e `reindex` (etapa 6)
 - [x] Nome por papel (`XxxController`, `XxxEvent`, `XxxJob`, `XxxCommand`, `XxxTool`) (conferido na etapa 11)
-- [ ] Regra de negócio em `app/Services`, unidades finas
+- [x] Regra de negócio em `app/Services`, unidades finas (etapa 12: nenhum Controller, Event, Job ou Tool importa Model ou conexão; o maior tem 28 linhas; os Commands só fecham as conexões no fim)
 - [x] Um `command:` por container (conferido no `docker compose config` na etapa 11)
 
 ## 4 · Websocket, Events, Worker e Jobs (1,5)
@@ -45,6 +45,8 @@ Legenda: `[x]` feito e validado · `[ ]` pendente. Atualizado ao fim de cada eta
 - [x] Exchange fanout e fila dinâmica por servidor websocket (etapa 8: testado com 2 servidores, `--scale nodewebsocket-container=2`)
 - [x] `SaveMessageJob` (fila `save-message`, container `nodeworkersavemessage-container`) ✔ (etapa 8) e `SyncElasticJob` (fila `sync-elastic`, container `nodeworkersyncelastic-container`) ✔ (etapa 6), um container cada
 - [x] Logs dos workers no README (etapa 8)
+- [x] Quem está online na sala (etapa 12: `ChatPresenceService` no Redis, evento `chat:presence`; testado com várias abas, troca de sala e desconexão)
+- [x] Nenhum Job se perde no despacho (etapa 12: canal com confirmação do RabbitMQ; antes o `reindex` perdia o último Job ao fechar a conexão, agora 12 de 12 indexados)
 
 ## 5 · Elasticsearch e Redis (1,0)
 
@@ -92,7 +94,7 @@ Legenda: `[x]` feito e validado · `[ ]` pendente. Atualizado ao fim de cada eta
 - [x] V8 busca com debounce de 300 ms (`useDebounce<T>`; 13 teclas = 1 requisição, testado) (etapa 6)
 - [x] V9 chat (etapa 8: conversa ao vivo entre o navegador e outra usuária, histórico, "digitando", troca de sala)
 - [x] 3 estados (loading, erro, sucesso) em toda tela, 401 volta ao login (testado), Header com botão de sair (etapa 5)
-- [ ] ESM, sem `else`, sem `let` e sem `var`, sem `require` ✔ até aqui · Vite com `root: 'resources'`, um HTML por view, HMR em container separado (profile `dev`) ✔
+- [x] ESM, sem `else`, sem `let` e sem `var`, sem `require`, booleanos `isXxx` (etapa 12: varredura limpa; `isNextAvailable`, `isQueryFilled`, `isChanged`, `isSendEnabled`, `isAuthCookiePresent`) · Vite com `root: 'resources'`, um HTML por view, HMR em container separado (profile `dev`)
 
 ## Documentação
 

@@ -61,6 +61,7 @@ flowchart LR
     web --> es
     web -- "SyncElasticJob" --> rabbit
     ws --> pg
+    ws -- "quem está online" --> redis
     ws -- "exchange chat + SaveMessageJob" --> rabbit
     mcp --> pg
     mcp --> redis
@@ -126,7 +127,8 @@ sequenceDiagram
     W->>W: io.use: JWT do cookie → socket.data.userId
     N->>W: chat:join { courseId }
     W->>P: EnrollmentService.isEnrolled (N×N)
-    W-->>N: ack { ok, histórico }
+    W->>R: notify chat:presence (lista de online, guardada no Redis)
+    W-->>N: ack { ok, histórico, online }
     N->>W: chat:message { courseId, content }
     W->>R: SaveMessageJob → fila durável save-message
     W->>R: notify → exchange fanout "chat"
