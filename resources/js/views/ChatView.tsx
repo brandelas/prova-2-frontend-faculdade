@@ -8,7 +8,7 @@ import { useCurrentUser } from '../hooks/useCurrentUser'
 import { Alert } from '../components/Alert'
 import { Loading } from '../components/Loading'
 import type { ChatMessage } from '../types/Message'
-import type { TypingNotice } from '../types/socket'
+import type { OnlineUser, PresenceNotice, TypingNotice } from '../types/socket'
 
 const TYPING_IDLE_MS = 1500
 const TYPING_EXPIRE_MS = 4000
@@ -35,6 +35,7 @@ export function ChatView() {
 
     const [courseId, setCourseId] = useState<number | null>(null)
     const [messages, setMessages] = useState<ChatMessage[]>([])
+    const [online, setOnline] = useState<OnlineUser[]>([])
     const [typists, setTypists] = useState<Record<number, string>>({})
     const [text, setText] = useState<string>('')
     const [isJoining, setIsJoining] = useState<boolean>(false)
@@ -74,10 +75,12 @@ export function ChatView() {
 
                 if (state.isActive) {
                     setMessages(result.messages)
+                    setOnline(result.online)
                 }
             } catch (joinError: unknown) {
                 if (state.isActive) {
                     setMessages([])
+                    setOnline([])
                     setError(joinError instanceof Error ? joinError.message : 'Não foi possível entrar na sala')
                 }
             } finally {
@@ -133,12 +136,20 @@ export function ChatView() {
             expireTimers.set(notice.user.id, window.setTimeout(() => removeTypist(notice.user.id), TYPING_EXPIRE_MS))
         }
 
+        const handlePresence = (notice: PresenceNotice): void => {
+            if (notice.courseId === courseId) {
+                setOnline(notice.users)
+            }
+        }
+
         socket.on('chat:message', handleMessage)
         socket.on('chat:typing', handleTyping)
+        socket.on('chat:presence', handlePresence)
 
         return () => {
             socket.off('chat:message', handleMessage)
             socket.off('chat:typing', handleTyping)
+            socket.off('chat:presence', handlePresence)
             expireTimers.forEach((timer) => window.clearTimeout(timer))
             expireTimers.clear()
         }
@@ -216,7 +227,7 @@ export function ChatView() {
     }
 
     const typingText = describeTypists(Object.values(typists))
-    const canSend = isConnected && !isJoining && !isSending && text.trim().length > 0
+    const isSendEnabled = isConnected && !isJoining && !isSending && text.trim().length > 0
 
     return (
         <section className="card">
@@ -253,17 +264,26 @@ export function ChatView() {
                             disabled={!isConnected || isJoining}
                             aria-label="Mensagem"
                         />
-                        <button type="submit" className="button button-primary" disabled={!canSend}>{isSending ? 'Enviando...' : 'Enviar'}</button>
+                        <button type="submit" className="button button-primary" disabled={!isSendEnabled}>{isSending ? 'Enviando...' : 'Enviar'}</button>
                     </form>
                 </div>
 
-                <label className="field">
-                    <span className="field-label">Sala (curso)</span>
-                    <select value={courseId ?? ''} onChange={handleCourseChange}>
-                        {courses.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
-                    </select>
-                    <span className="muted">Só aparecem os cursos em que você está matriculado.</span>
-                </label>
+                <aside className="chat-side">
+                    <label className="field">
+                        <span className="field-label">Sala (curso)</span>
+                        <select value={courseId ?? ''} onChange={handleCourseChange}>
+                            {courses.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+                        </select>
+                        <span className="muted">Só aparecem os cursos em que você está matriculado.</span>
+                    </label>
+
+                    <div>
+                        <p className="field-label">Online agora ({online.length})</p>
+                        <ul className="chat-online" aria-live="polite">
+                            {online.map(({ id, name }) => <li key={id}>{id === user.id ? `${name} (você)` : name}</li>)}
+                        </ul>
+                    </div>
+                </aside>
             </div>
         </section>
     )

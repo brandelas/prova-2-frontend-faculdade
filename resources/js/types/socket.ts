@@ -8,9 +8,19 @@ export interface JoinPayload {
     courseId: number
 }
 
+/** Quem está online numa sala. */
+export type OnlineUser = Pick<User, 'id' | 'name'>
+
 export interface JoinResult {
     courseId: number
     messages: ChatMessage[]
+    online: OnlineUser[]
+}
+
+/** Lista de online que o servidor manda à sala a cada entrada e saída. */
+export interface PresenceNotice {
+    courseId: number
+    users: OnlineUser[]
 }
 
 export interface SendMessagePayload {
@@ -39,4 +49,5 @@ export interface ClientToServerEvents {
 export interface ServerToClientEvents {
     'chat:message': (message: ChatMessage) => void
     'chat:typing': (notice: TypingNotice) => void
+    'chat:presence': (notice: PresenceNotice) => void
 }

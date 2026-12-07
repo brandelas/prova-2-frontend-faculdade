@@ -90,6 +90,11 @@ function bindEvent(socket, event) {
 io.on('connection', (socket) => {
     console.log(`[ws] conectou usuário ${socket.data.userId} (${socket.id})`)
     events.forEach((event) => bindEvent(socket, event))
+    // Ao cair (fechou a aba, perdeu a rede), sai das salas e avisa a nova lista de online
+    socket.on('disconnecting', async () => {
+        const courseIds = await ChatService.leaveRooms(socket)
+        await Promise.all(courseIds.map(async (id) => notify(id, 'chat:presence', await ChatService.presenceOf(id))))
+    })
     socket.on('disconnect', (reason) => console.log(`[ws] desconectou usuário ${socket.data.userId} (${reason})`))
 })
 

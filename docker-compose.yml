@@ -28,7 +28,7 @@ x-data-dependencies: &data-dependencies
   rabbitmq-container:
     condition: service_healthy
 
-# Quem lê ou invalida o cache (nodeweb e o seed do nodecommand) também espera o Redis
+# Quem usa o Redis (nodeweb e o seed: cache; nodewebsocket: lista de online do chat) também espera o Redis
 x-cache-dependencies: &cache-dependencies
   <<: *data-dependencies
   redis-container:
@@ -105,7 +105,7 @@ services:
   nodewebsocket-container:
     <<: *node
     command: ["node", "_websocket.js", "--exchange=chat", "--port=3001"]
-    depends_on: *data-dependencies
+    depends_on: *cache-dependencies
     restart: unless-stopped
     networks:
       edge-network:
@@ -141,8 +141,7 @@ services:
   # NODE COMMAND (_command.js): efêmero, roda com "docker compose run --rm"
   nodecommand-container:
     <<: *node
-    entrypoint: ["node", "_command.js"]
-    command: ["--help"]
+    command: ["node", "_command.js", "--help"]
     profiles: ["command"]
     volumes:
       - storage-volume:/app/storage/users

@@ -1,6 +1,7 @@
 import TokenService from './TokenService.js'
 import UserService from './UserService.js'
 import EnrollmentService from './EnrollmentService.js'
+import ChatPresenceService from './ChatPresenceService.js'
 import { AUTH_COOKIE } from './AuthService.js'
 import { HttpError } from '../../utils/httpError.js'
 import { parseCookieHeader } from '../../utils/cookies.js'
@@ -53,16 +54,42 @@ async function assertInRoom(socket, courseId) {
     return id
 }
 
-/** Entra na sala do curso e sai das outras salas de curso (uma sala por vez). */
-function switchRoom(socket, courseId) {
-    const room = roomOf(courseId)
+const courseIdOf = (room) => Number(room.slice('course:'.length))
 
-    const otherRooms = [...socket.rooms].filter((current) => current.startsWith('course:') && current !== room)
+/** Ids das salas de curso em que o socket está. */
+const courseRoomsOf = (socket) => [...socket.rooms].filter((room) => room.startsWith('course:')).map(courseIdOf)
 
-    otherRooms.forEach((current) => socket.leave(current))
+/** Sai das salas de curso (presença incluída). Devolve os ids das salas que mudaram de lista de online. */
+async function leaveRooms(socket, exceptCourseId = 0) {
+    const courseIds = courseRoomsOf(socket).filter((id) => id !== exceptCourseId)
 
-    socket.join(room)
-    return room
+    await Promise.all(courseIds.map(async (id) => {
+        socket.leave(roomOf(id))
+        await ChatPresenceService.leave(id, socket.data.userId)
+    }))
+
+    return courseIds
 }
 
-export default { authenticate, assertEnrolled, assertInRoom, switchRoom }
+/**
+ * Entra na sala do curso (uma sala por vez: sai das outras) e marca a pessoa como online.
+ * Devolve os ids das salas que deixou, para avisá-las da nova lista de online.
+ */
+async function joinRoom(socket, courseId) {
+    const isAlreadyInRoom = socket.rooms.has(roomOf(courseId))
+    const leftCourseIds = await leaveRooms(socket, courseId)
+
+    if (!isAlreadyInRoom) {
+        socket.join(roomOf(courseId))
+        await ChatPresenceService.join(courseId, { id: socket.data.userId, name: socket.data.userName })
+    }
+
+    return leftCourseIds
+}
+
+/** O que vai para a sala no evento chat:presence. */
+async function presenceOf(courseId) {
+    return { courseId, users: await ChatPresenceService.list(courseId) }
+}
+
+export default { authenticate, assertEnrolled, assertInRoom, joinRoom, leaveRooms, presenceOf }

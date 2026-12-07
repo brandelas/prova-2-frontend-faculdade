@@ -1,4 +1,3 @@
-import { setTimeout as wait } from 'node:timers/promises'
 import redis from '../../database/connections/redis.js'
 import { cacheHitsTotal, cacheMissesTotal } from '../../utils/metrics.js'
 
@@ -21,13 +20,7 @@ const toPositiveInt = (value, fallback) => {
 
 export const CACHE_TTL_SECONDS = toPositiveInt(process.env.CACHE_TTL_SECONDS, 60)
 
-/** O Redis nunca pode deixar a API lenta: cada operação tem um teto curto. */
-const REDIS_TIMEOUT_MS = 500
-
-const withTimeout = (promise) => Promise.race([
-    promise,
-    wait(REDIS_TIMEOUT_MS).then(() => { throw new Error('Redis não respondeu a tempo') })
-])
+const { withTimeout } = redis
 
 const warn = (action, error) => console.warn(`Cache ${action} ignorado: ${error.message}`)
 

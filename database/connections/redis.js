@@ -56,6 +56,16 @@ async function getClient() {
     return state.client
 }
 
+/** O Redis nunca pode deixar a API ou o chat lentos: cada operação tem um teto curto. */
+const OPERATION_TIMEOUT_MS = 500
+
+function withTimeout(promise) {
+    return Promise.race([
+        promise,
+        wait(OPERATION_TIMEOUT_MS).then(() => { throw new Error('Redis não respondeu a tempo') })
+    ])
+}
+
 const CLOSE_TIMEOUT_MS = 3000
 
 /** Fecha o cliente (Commands chamam no fim para o processo terminar). Com teto de tempo, como o RabbitMQ. */
@@ -78,4 +88,4 @@ async function close() {
     ])
 }
 
-export default { getClient, close }
+export default { getClient, withTimeout, close }
