@@ -6,7 +6,7 @@ Trabalho **individual** (grupo de 1 integrante, permitido pelo briefing).
 
 | Integrante | Nome | RA | GitHub | O que fez |
 | --- | --- | --- | --- | --- |
-| 1 | Eloísa Brandão | 2325096 | https://github.com/USUARIO | todo o projeto: API, entrypoints, Docker, frontend e documentação |
+| 1 | Eloísa Brandão | 2325096 | https://github.com/brandelas | todo o projeto: API, entrypoints, Docker, frontend e documentação |
 
 ## Tema
 
@@ -20,8 +20,8 @@ Uma **faculdade**: cada pessoa tem endereços, se matricula em cursos e conversa
 ## Como rodar (do zero)
 
 ```sh
-git clone https://github.com/USUARIO/NOME-DO-REPOSITORIO.git
-cd NOME-DO-REPOSITORIO
+git clone https://github.com/brandelas/prova-2-frontend-faculdade.git
+cd prova-2-frontend-faculdade
 cp .env.example .env
 docker compose up -d --build
 docker compose run --rm nodecommand-container migrate

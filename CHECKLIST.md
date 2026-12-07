@@ -4,8 +4,8 @@ Legenda: `[x]` feito e validado · `[ ]` pendente. Atualizado ao fim de cada eta
 
 ## Entrega (zera se falhar)
 
-- [ ] Repositório NOVO, vazio, PÚBLICO (não é fork)
-- [ ] `.env`, `node_modules` e `public/` fora do git (só `.env.example`)
+- [x] Repositório NOVO, vazio, PÚBLICO (não é fork): https://github.com/brandelas/prova-2-frontend-faculdade (conferido na API do GitHub: public, fork false)
+- [x] `.env`, `node_modules` e `public/` fora do git (só `.env.example`)
 - [ ] README no template do professor, testado numa pasta limpa (versão inicial na etapa 5; completa na etapa 11)
 - [ ] Fork do repo do professor só para o PR, branch `2325096-prova-2`
 - [ ] Diretório `2325096-prova-2/entrega.md` no formato do template (Repositório / Integrante 1 / Nome / RA)
