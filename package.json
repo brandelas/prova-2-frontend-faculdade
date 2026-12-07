@@ -1,0 +1,36 @@
+{
+  "name": "prova-2-frontend-faculdade",
+  "version": "1.0.0",
+  "description": "Prova 2 · Frontend · UNIFAAT 2026.2 · Eloísa Brandão (RA 2325096)",
+  "type": "module",
+  "private": true,
+  "author": "Eloísa Brandão",
+  "license": "ISC",
+  "scripts": {
+    "web": "node _web.js",
+    "command": "node _command.js",
+    "typecheck": "tsc --noEmit",
+    "build": "tsc --noEmit && vite build",
+    "dev": "vite --host"
+  },
+  "dependencies": {
+    "amqplib": "^0.10.9",
+    "axios": "^1.12.0",
+    "bcrypt": "^6.0.0",
+    "commander": "^14.0.0",
+    "express": "^5.1.0",
+    "jsonwebtoken": "^9.0.2",
+    "multer": "^2.0.2",
+    "pg": "^8.16.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "sequelize": "^6.37.7"
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@vitejs/plugin-react": "^5.0.0",
+    "typescript": "^5.9.0",
+    "vite": "^7.1.0"
+  }
+}

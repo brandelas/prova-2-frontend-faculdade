@@ -1,0 +1,8 @@
+node_modules
+public
+storage/users/*
+.env
+.git
+.claude
+docs
+*.md

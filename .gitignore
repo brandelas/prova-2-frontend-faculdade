@@ -1,0 +1,17 @@
+# Segredos: só o .env.example vai para o repositório
+.env
+
+# Dependências
+node_modules/
+
+# Gerado pelo Vite dentro do Docker (vive só no public-volume)
+/public/
+
+# Uploads (vivem só no volume de imagens)
+/storage/users/*
+!/storage/users/.gitkeep
+
+# Ferramentas locais
+.claude/
+.vscode/
+*.log
