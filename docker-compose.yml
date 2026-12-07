@@ -115,6 +115,26 @@ services:
         aliases:
           - nodewebsocket_host
 
+  # NODE MCP (_mcp.js): Tools para a IA (buscar_usuarios, listar_cursos, ultimas_mensagens_da_sala).
+  # Só na data-network (lê Postgres, Elasticsearch e Redis); a porta publicada é a porta de entrada da IA: http://localhost:3003/mcp
+  nodemcp-container:
+    <<: *node
+    command: ["node", "_mcp.js", "--transport=http", "--port=3003"]
+    ports:
+      - "${MCP_PORT:-3003}:3003"
+    depends_on:
+      postgres-container:
+        condition: service_healthy
+      redis-container:
+        condition: service_healthy
+      elasticsearch-container:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      data-network:
+        aliases:
+          - nodemcp_host
+
   # NODE COMMAND (_command.js): efêmero, roda com "docker compose run --rm"
   nodecommand-container:
     <<: *node
