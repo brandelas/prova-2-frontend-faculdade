@@ -25,7 +25,7 @@ Legenda: `[x]` feito e validado · `[ ]` pendente. Atualizado ao fim de cada eta
 ## 2 · Redes: fronteira e dados (1,0)
 
 - [ ] `edge-network` e `data-network` conforme a tabela 7.1
-- [ ] Postgres, RabbitMQ, Elasticsearch e Redis só na data-network e sem `ports:`
+- [x] Postgres, RabbitMQ, Elasticsearch e Redis só na data-network e sem `ports:` (o RabbitMQ publica só o painel 15672) (etapa 7: Redis recusado do host e do Nginx, alcançado pelo nodeweb)
 - [ ] 4 testes no README: `network inspect`, `nc` do host (recusa), `nc` do Nginx (falha), `nc` do nodeweb (conecta)
 
 ## 3 · Unidades de execução e entrypoints (1,5)
@@ -51,7 +51,7 @@ Legenda: `[x]` feito e validado · `[ ]` pendente. Atualizado ao fim de cada eta
 - [x] Índice `users` (só `name`, `email`, `created_at`), sincronizado só pelo `SyncElasticJob` no worker; cadastro, edição e exclusão despacham o Job (etapa 6, testado)
 - [x] `GET /search/users?q=` com `multi_match`, `fuzziness: AUTO` e `asciifolding`, em formato paginado (etapa 6)
 - [x] Command `reindex` despachando um Job por registro (etapa 6)
-- [ ] Cache-aside com TTL em `users` e `courses`, invalidação nas escritas, header `X-Cache`
+- [x] Cache-aside com TTL em `users` e `courses`, invalidação nas escritas, header `X-Cache` (etapa 7: HIT/MISS, TTL, invalidação em cadastro, `/me`, foto e cursos, e Redis fora do ar testados)
 
 ## 6 · Servidor MCP (0,5)
 
@@ -88,7 +88,7 @@ Legenda: `[x]` feito e validado · `[ ]` pendente. Atualizado ao fim de cada eta
 ## 10 · Views React e fontes ECMAScript (1,0)
 
 - [x] V1 login e cadastro (testada no navegador: validação, erro 401, cadastro, login com cookie) (etapa 4)
-- [x] V2 lista paginada (selo HIT/MISS pronto, mostra "—" até o Redis) · V3 perfil · V4 upload com preview · V5 endereços · V6 CRUD de cursos · V7 matrícula N×N (etapa 5, testadas no navegador)
+- [x] V2 lista paginada (selo HIT/MISS do Redis, testado no navegador na etapa 7) · V3 perfil · V4 upload com preview · V5 endereços · V6 CRUD de cursos · V7 matrícula N×N (etapa 5, testadas no navegador)
 - [x] V8 busca com debounce de 300 ms (`useDebounce<T>`; 13 teclas = 1 requisição, testado) (etapa 6)
 - [ ] V9 chat (etapa 8)
 - [x] 3 estados (loading, erro, sucesso) em toda tela, 401 volta ao login (testado), Header com botão de sair (etapa 5)

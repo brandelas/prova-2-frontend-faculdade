@@ -65,12 +65,12 @@ O navegador chama `/api/...`. O Nginx remove o prefixo e repassa ao `nodeweb`. T
 | --- | --- |
 | `POST /login` | confere a senha (`bcrypt.compare`) e grava o JWT no cookie `auth_token` (`path=/`, `SameSite=Strict`, `max-age` igual à validade do JWT) |
 | `POST /users` | cadastro público, senha em bcrypt |
-| `GET /users?page=&limit=` | diretório paginado (`page`, `limit`, `total`, `next`, `data`) |
+| `GET /users?page=&limit=` | diretório paginado (`page`, `limit`, `total`, `next`, `data`), com cache Redis e header `X-Cache` |
 | `GET`, `PUT`, `DELETE /me` | o próprio perfil; o id vem só do token |
 | `POST`, `GET /me/picture` | envio (multipart, campo `picture`: jpg, jpeg, png, gif, webp) e leitura da foto |
 | `GET`, `POST /me/addresses` · `GET`, `PUT`, `DELETE /me/addresses/:id` | endereços do usuário do token (1×N) |
 | `GET /me/courses` · `POST /me/courses` `{ "courseIds": [1, 2] }` · `DELETE /me/courses/:id` | matrícula N×N: listar, associar e desassociar |
-| `GET /courses?page=&limit=` · `GET`, `PUT`, `DELETE /courses/:id` · `POST /courses` | CRUD de cursos |
+| `GET /courses?page=&limit=` · `GET`, `PUT`, `DELETE /courses/:id` · `POST /courses` | CRUD de cursos; a listagem tem cache Redis e header `X-Cache` |
 | `GET /search/users?q=&page=&limit=` | busca no Elasticsearch (`multi_match` + `fuzziness`), formato paginado |
 
 Exemplo com `curl`:
@@ -79,6 +79,28 @@ Exemplo com `curl`:
 curl -c cookie.txt -X POST http://localhost:8080/api/login -d email=teste@faculdade.com -d password=123456
 curl -b cookie.txt http://localhost:8080/api/me
 curl -b cookie.txt "http://localhost:8080/api/users?page=1&limit=5"
+```
+
+## Cache Redis (cache-aside)
+
+`GET /users` e `GET /courses` passam pelo `CacheService` (`app/Services/CacheService.js`):
+
+1. A chave é montada pelos parâmetros da página: `users:page=1:limit=10`, `courses:page=2:limit=5`.
+2. Se a chave existe, a resposta vem do Redis com `X-Cache: HIT`.
+3. Se não existe, a resposta vem do Postgres, é gravada no Redis com TTL de `CACHE_TTL_SECONDS` (60 s no `.env.example`) e sai com `X-Cache: MISS`.
+4. Toda escrita invalida o namespace, ou seja, apaga as páginas guardadas com `SCAN` e `DEL`:
+   - `users`: cadastro (`POST /users`), `PUT /me`, `DELETE /me` e o envio de foto (a lista mostra se o usuário tem foto).
+   - `courses`: `POST`, `PUT` e `DELETE /courses`.
+
+O Redis só entra na `data-network` e não tem `ports:`. Também não tem volume: é cache, e se refaz sozinho. Se ele cair, a API continua respondendo pelo Postgres (sempre `MISS`), com um aviso no log do `nodeweb`. As telas V2 e V6 mostram o selo HIT ou MISS da última resposta.
+
+Para conferir:
+
+```sh
+curl -s -b cookie.txt -D - -o /dev/null "http://localhost:8080/api/users?page=1&limit=5" | grep -i x-cache   # MISS
+curl -s -b cookie.txt -D - -o /dev/null "http://localhost:8080/api/users?page=1&limit=5" | grep -i x-cache   # HIT
+docker compose exec redis-container redis-cli --scan                      # users:page=1:limit=5
+docker compose exec redis-container redis-cli TTL "users:page=1:limit=5"   # segundos restantes
 ```
 
 ## Desenvolvimento (HMR)
@@ -98,4 +120,4 @@ A tela abre em http://localhost:5173/login.html e recarrega a cada alteração e
 
 ## O que não ficou pronto
 
-Em andamento (o projeto está sendo construído por etapas): cache Redis, websocket e chat (V9), servidor MCP, Prometheus e Grafana, provas de rede e diagrama de arquitetura.
+Em andamento (o projeto está sendo construído por etapas): websocket e chat (V9), servidor MCP, Prometheus e Grafana, provas de rede e diagrama de arquitetura.
