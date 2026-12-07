@@ -18,12 +18,20 @@ x-node: &node
     RABBITMQ_HOST: rabbitmq_host
     RABBITMQ_PORT: 5672
     ELASTIC_URL: http://elasticsearch_host:9200
+    REDIS_HOST: redis_host
+    REDIS_PORT: 6379
 
 # Dependências de dados dos containers Node que despacham ou executam Jobs
 x-data-dependencies: &data-dependencies
   postgres-container:
     condition: service_healthy
   rabbitmq-container:
+    condition: service_healthy
+
+# Quem lê ou invalida o cache (nodeweb e o seed do nodecommand) também espera o Redis
+x-cache-dependencies: &cache-dependencies
+  <<: *data-dependencies
+  redis-container:
     condition: service_healthy
 
 services:
@@ -79,7 +87,7 @@ services:
     command: ["node", "_web.js"]
     volumes:
       - storage-volume:/app/storage/users
-    depends_on: *data-dependencies
+    depends_on: *cache-dependencies
     restart: unless-stopped
     networks:
       edge-network:
@@ -97,7 +105,7 @@ services:
     profiles: ["command"]
     volumes:
       - storage-volume:/app/storage/users
-    depends_on: *data-dependencies
+    depends_on: *cache-dependencies
     networks:
       - data-network
 
@@ -153,6 +161,22 @@ services:
       data-network:
         aliases:
           - elasticsearch_host
+
+  # REDIS: cache-aside de GET /users e GET /courses (TTL = CACHE_TTL_SECONDS). Só na data-network, sem "ports:".
+  # Sem volume e sem gravar em disco: é cache, se perde num restart e se refaz sozinho na próxima leitura
+  redis-container:
+    image: redis:7.4-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "64mb", "--maxmemory-policy", "allkeys-lru"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+    networks:
+      data-network:
+        aliases:
+          - redis_host
 
   # POSTGRES: só na data-network, sem "ports:"
   postgres-container:
