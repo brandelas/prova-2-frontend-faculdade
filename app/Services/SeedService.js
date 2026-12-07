@@ -3,6 +3,7 @@ import UserModel from '../Models/UserModel.js'
 import CourseModel from '../Models/CourseModel.js'
 import AddressModel from '../Models/AddressModel.js'
 import UserCourseModel from '../Models/UserCourseModel.js'
+import CacheService, { CACHE_NAMESPACES } from './CacheService.js'
 
 /** Usuário de login conhecido (vai no README). A senha é gravada com bcrypt pelo UserService. */
 export const TEST_USER = Object.freeze({ name: 'Eloísa Brandão', email: 'teste@faculdade.com', password: '123456' })
@@ -54,6 +55,8 @@ async function seed() {
     )
 
     const courses = await CourseModel.bulkCreate(COURSES)
+    // bulkCreate não passa pelo CourseService: invalida aqui (os usuários já invalidaram no UserService.create)
+    await CacheService.forget(CACHE_NAMESPACES.courses)
 
     const addresses = users.flatMap((user, index) => [addressFor(user.id, index), ...(index === 0 ? [addressFor(user.id, index + 1)] : [])])
     await AddressModel.bulkCreate(addresses)

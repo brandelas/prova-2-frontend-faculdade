@@ -2,6 +2,7 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import UserModel from '../Models/UserModel.js'
 import { HttpError } from '../../utils/httpError.js'
+import CacheService, { CACHE_NAMESPACES } from './CacheService.js'
 
 /** Pasta das fotos: no compose é o volume nomeado storage-volume. */
 export const PICTURES_PATH = path.resolve(import.meta.dirname, '..', '..', 'storage', 'users')
@@ -43,6 +44,8 @@ async function replace(userId, fileName) {
     const previous = user.picture
     await user.update({ picture: fileName })
     await deleteFile(previous)
+    // O diretório (GET /users) mostra o campo picture: a foto nova invalida as páginas guardadas
+    await CacheService.forget(CACHE_NAMESPACES.users)
 
     return user.toJSON()
 }

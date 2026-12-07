@@ -1,4 +1,5 @@
 import CourseModel from '../Models/CourseModel.js'
+import CacheService, { CACHE_NAMESPACES, cacheKey } from './CacheService.js'
 import { HttpError } from '../../utils/httpError.js'
 import { assertValid, isFilledText, toId } from '../../utils/validation.js'
 import { toPaginated } from '../../utils/pagination.js'
@@ -32,12 +33,21 @@ async function findModel(id) {
     return course
 }
 
-async function list(pagination) {
+async function loadPage(pagination) {
     const { limit, offset } = pagination
     const { count, rows } = await CourseModel.findAndCountAll({ order: [['name', 'ASC'], ['id', 'ASC']], limit, offset })
 
-    return toPaginated(pagination, count, rows)
+    return toPaginated(pagination, count, rows.map((course) => course.toJSON()))
 }
+
+/** GET /courses paginado, com cache-aside no Redis. Devolve { value, status } (status = header X-Cache). */
+async function list(pagination) {
+    const { page, limit } = pagination
+    return CacheService.remember(cacheKey(CACHE_NAMESPACES.courses, { page, limit }), () => loadPage(pagination))
+}
+
+/** Toda escrita em cursos apaga as páginas guardadas no cache. */
+const forgetList = () => CacheService.forget(CACHE_NAMESPACES.courses)
 
 async function findById(id) {
     return findModel(id)
@@ -45,18 +55,23 @@ async function findById(id) {
 
 async function create(data) {
     validate(data ?? {}, false)
-    return CourseModel.create(pickFields(data))
+    const course = await CourseModel.create(pickFields(data))
+    await forgetList()
+    return course
 }
 
 async function update(id, data) {
     validate(data ?? {}, true)
     const course = await findModel(id)
-    return course.update(pickFields(data))
+    await course.update(pickFields(data))
+    await forgetList()
+    return course
 }
 
 async function remove(id) {
     const course = await findModel(id)
     await course.destroy()
+    await forgetList()
 }
 
 export default { list, findById, create, update, remove }

@@ -2,6 +2,7 @@ import bcrypt from 'bcrypt'
 import { Op } from 'sequelize'
 import UserModel from '../Models/UserModel.js'
 import PictureService from './PictureService.js'
+import CacheService, { CACHE_NAMESPACES, cacheKey } from './CacheService.js'
 import { HttpError } from '../../utils/httpError.js'
 import { assertValid, isFilledText, isValidEmail } from '../../utils/validation.js'
 import { toPaginated } from '../../utils/pagination.js'
@@ -43,6 +44,7 @@ async function create({ name, email, password }) {
     await assertEmailIsFree(normalizedEmail)
 
     const user = await UserModel.create({ name: name.trim(), email: normalizedEmail, password: await hashPassword(password) })
+    await CacheService.forget(CACHE_NAMESPACES.users)
 
     return user.toJSON()
 }
@@ -100,6 +102,7 @@ async function update(id, { name, email, password }) {
     }
 
     await user.update(changes)
+    await CacheService.forget(CACHE_NAMESPACES.users)
     return findById(id)
 }
 
@@ -108,14 +111,23 @@ async function remove(id) {
     const user = await findModel(id)
     await PictureService.deleteFile(user.picture)
     await user.destroy()
+    await CacheService.forget(CACHE_NAMESPACES.users)
 }
 
-/** Diretório de usuários (GET /users), paginado, sem senha. */
-async function list(pagination) {
+async function loadPage(pagination) {
     const { limit, offset } = pagination
     const { count, rows } = await UserModel.findAndCountAll({ order: [['name', 'ASC'], ['id', 'ASC']], limit, offset })
 
     return toPaginated(pagination, count, rows.map((user) => user.toJSON()))
+}
+
+/**
+ * Diretório de usuários (GET /users), paginado, sem senha, com cache-aside no Redis.
+ * Devolve { value, status }: status (HIT ou MISS) vira o header X-Cache.
+ */
+async function list(pagination) {
+    const { page, limit } = pagination
+    return CacheService.remember(cacheKey(CACHE_NAMESPACES.users, { page, limit }), () => loadPage(pagination))
 }
 
 export default { create, verifyCredentials, findById, exists, update, remove, list }
