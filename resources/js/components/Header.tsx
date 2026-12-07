@@ -14,7 +14,8 @@ export const NAV_ITEMS: readonly NavItem[] = [
     { href: '/addresses', label: 'Endereços' },
     { href: '/courses', label: 'Cursos' },
     { href: '/enrollment', label: 'Matrícula' },
-    { href: '/search', label: 'Busca' }
+    { href: '/search', label: 'Busca' },
+    { href: '/chat', label: 'Chat' }
 ]
 
 /** Menu comum a todas as telas logadas, com o botão de sair. */
