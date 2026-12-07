@@ -335,6 +335,8 @@ O Prometheus e o Grafana guardam os dados nos volumes `prometheus-volume` e `gra
 
 ![Painel do Grafana com tráfego](docs/img/grafana-dashboard.png)
 
+No print, os erros vêm de chamadas feitas de propósito para testar o painel: `GET /me` sem cookie (401) e `GET /courses/999` (404). Os Jobs são `SyncElasticJob` despachados por edições do perfil (`PUT /me`).
+
 Para gerar tráfego e ver o painel se mexer, rode algumas vezes as chamadas `curl` da seção API. Para ver um MISS, edite o perfil, o que invalida o cache de `users`.
 
 ## Logs dos workers
